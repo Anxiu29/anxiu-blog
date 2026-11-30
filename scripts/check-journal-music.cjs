@@ -670,13 +670,12 @@ const settle = async () => {
  const pet=s.get('[data-music-pet]');
  const toggle=s.get('[data-pet-action="toggle"]');
  const lyrics=s.get('[data-pet-action="lyrics"]');
- assert.equal(s.get('[data-pet-lyrics]').hidden,true,'pet lyrics start hidden until explicitly enabled');
+ assert.equal(s.get('[data-pet-lyrics]').hidden,true,'no lyric text before playback data exists');
  toggle.emit('click');await settle();
  assert.equal(s.audio.paused,false,'pet plays the existing audio');
  assert.equal(pet.dataset.playing,'true');
  assert.equal(toggle.getAttribute('aria-label'),'暂停音乐');
- lyrics.emit('click');
- assert.equal(lyrics.getAttribute('aria-pressed'),'true');
+ assert.equal(lyrics.getAttribute('aria-pressed'),'true','pet lyrics are enabled by default');
  assert.equal(s.get('[data-pet-lyrics]').hidden,false);
  assert.equal(s.get('[data-pet-current]').textContent,'A line');
  assert.equal(s.get('[data-pet-next]').textContent,'Next A','pet second row previews the next timed line');
@@ -695,6 +694,9 @@ const settle = async () => {
  assert.equal(s.get('[data-pet-lyrics]').hidden,false,'paused lyrics remain readable');
  lyrics.emit('click');assert.equal(s.get('[data-pet-lyrics]').hidden,true);
  assert.equal(s.saved().petLyricsVisible,false);
+ assert.equal(s.saved().petLyricsDefaultVersion,1);
+ const hidden=setup(s.saved());assert.equal(hidden.get('[data-pet-action="lyrics"]').getAttribute('aria-pressed'),'false','remember explicit hiding under the new default');
+ const legacy=setup({petLyricsVisible:false});assert.equal(legacy.get('[data-pet-action="lyrics"]').getAttribute('aria-pressed'),'true','migrate the previous automatically saved default-off state');
  const restored=setup({petLyricsVisible:true});
  assert.equal(restored.get('[data-pet-action="lyrics"]').getAttribute('aria-pressed'),'true','restore chosen lyric intent');
  assert.equal(restored.get('[data-pet-lyrics]').hidden,true,'chosen lyrics stay empty before actual lyric data exists');
@@ -706,7 +708,7 @@ const settle = async () => {
  const s=setup();s.get('[data-music-toggle]').emit('click');await settle();
  assert.equal(s.get('#music-lyric-strip').hidden,true,'bottom lyrics stay off during default playback');
  assert.equal(s.get('[data-music-floating-toggle]').getAttribute('aria-pressed'),'false');
- assert.equal(s.get('[data-pet-lyrics]').hidden,true,'pet lyrics are not enabled by playback');
+ assert.equal(s.get('[data-pet-lyrics]').hidden,false,'pet lyrics show by default independently of the bottom strip');
  s.changePage(true);s.get('[data-music-floating-toggle]').emit('click');
  assert.equal(s.get('#music-lyric-strip').hidden,false,'music page explicitly enables retained strip');
  const restored=setup(s.saved());restored.get('[data-music-toggle]').emit('click');await settle();

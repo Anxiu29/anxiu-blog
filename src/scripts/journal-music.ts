@@ -24,6 +24,7 @@ type SavedMusic = {
 	bottomLyricsVisible?: boolean;
 	bottomLyricsOptIn?: boolean;
 	petLyricsVisible?: boolean;
+	petLyricsDefaultVersion?: number;
 };
 
 const controllers = new WeakMap<HTMLElement, () => void>();
@@ -168,7 +169,10 @@ export function initializeJournalMusic() {
 	// Older versions saved default-on as a preference. Require the new explicit opt-in.
 	let floatingLyrics =
 		saved.bottomLyricsOptIn === true && saved.bottomLyricsVisible === true;
-	let petLyricsVisible = saved.petLyricsVisible === true;
+	// Migrate the old automatically saved off state once; subsequent choices persist.
+	let petLyricsVisible = saved.petLyricsDefaultVersion === 1
+		? saved.petLyricsVisible !== false
+		: true;
 	let slowTimer: ReturnType<typeof setTimeout> | undefined;
 	audio.volume =
 		typeof saved.volume === "number" && Number.isFinite(saved.volume)
@@ -196,6 +200,7 @@ export function initializeJournalMusic() {
 					bottomLyricsVisible: floatingLyrics,
 					bottomLyricsOptIn: true,
 					petLyricsVisible,
+					petLyricsDefaultVersion: 1,
 				}),
 			);
 		} catch {
