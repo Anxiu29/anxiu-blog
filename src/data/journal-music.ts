@@ -1,9 +1,17 @@
-// Public playlist metadata snapshot, checked 2026-11-26. Audio loads only after play.
+// Public playlist metadata snapshot, checked 2026-11-30. Audio loads only after play.
 import type { MusicTrack } from "@/scripts/music-sources";
 export const journalMusic = {
 	sourceTitle: "我的网易云歌单",
 	sourceUrl: "https://music.163.com/playlist?id=18638530828",
 	tracks: [
+		{
+			title: "于是",
+			artist: "yihuik苡慧",
+			url: "https://api.i-meto.com/meting/api?server=netease&type=url&id=2695147385&auth=2a2f629ec4115d30b9001c1b4b5726749cacb6cd",
+			cover:
+				"https://api.i-meto.com/meting/api?server=netease&type=pic&id=109951170725800419&auth=eb0f74a33428000e46a0b4832992c1c8a3576656",
+			lrc: "https://api.i-meto.com/meting/api?server=netease&type=lrc&id=2695147385&auth=bfd49740f430606369cb204ed465297a2d009f4b",
+		},
 		{
 			title: "又活了一天",
 			artist: "庄东茹（豆芽鱼）",
@@ -19,14 +27,6 @@ export const journalMusic = {
 			cover:
 				"https://api.i-meto.com/meting/api?server=netease&type=pic&id=109951163105666561&auth=f5bb49bbb53ff7e535f94e69b5b2fbb8e0547501",
 			lrc: "https://api.i-meto.com/meting/api?server=netease&type=lrc&id=340376&auth=1266db9e95bedf9e8777ecee83b6cb5782854ec1",
-		},
-		{
-			title: "于是",
-			artist: "yihuik苡慧",
-			url: "https://api.i-meto.com/meting/api?server=netease&type=url&id=2695147385&auth=2a2f629ec4115d30b9001c1b4b5726749cacb6cd",
-			cover:
-				"https://api.i-meto.com/meting/api?server=netease&type=pic&id=109951170725800419&auth=eb0f74a33428000e46a0b4832992c1c8a3576656",
-			lrc: "https://api.i-meto.com/meting/api?server=netease&type=lrc&id=2695147385&auth=bfd49740f430606369cb204ed465297a2d009f4b",
 		},
 		{
 			title: "我爱你但是我要回家",

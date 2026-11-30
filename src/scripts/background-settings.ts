@@ -24,7 +24,7 @@ export interface BackgroundSettings {
 }
 export const DEFAULT_BACKGROUND: BackgroundSettings = {
 	version: 1,
-	mode: "image",
+	mode: "video",
 	video: "luo-xiaohei",
 	videoPaused: false,
 	videoAutoplay: false,

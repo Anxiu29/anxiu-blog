@@ -135,7 +135,10 @@ export function initializeJournalMusic() {
 	const savedIndex = savedIdentity
 		? tracks.findIndex((track) => songIdentity(track.url) === savedIdentity)
 		: saved.index;
+	// New visits follow the current default playlist; persistent navigation keeps this controller.
+	const followDefaultOrder = !!config.dataset.defaultPlaylist;
 	let index =
+		!followDefaultOrder &&
 		typeof savedIndex === "number" &&
 		Number.isInteger(savedIndex) &&
 		savedIndex >= 0 &&
@@ -144,6 +147,7 @@ export function initializeJournalMusic() {
 			? savedIndex
 			: 0;
 	let resumeTime =
+		!followDefaultOrder &&
 		(!savedIdentity || savedIdentity === songIdentity(tracks[index].url)) &&
 		typeof saved.time === "number" &&
 		Number.isFinite(saved.time)
@@ -1094,28 +1098,18 @@ export function initializeJournalMusic() {
 			panel.dataset.defaultSync = "synced";
 			defaultSourceNote = "默认歌单 · 已自动同步网易云";
 			if (sourceKind === "curated") {
-				let current = tracks[index];
-				let nextIndex = nextTracks.findIndex(
-					(track) => songIdentity(track.url) === songIdentity(current.url),
-				);
-				if (version === 0 && savedIdentity) {
-					const restoredIndex = nextTracks.findIndex(
-						(track) => songIdentity(track.url) === savedIdentity,
-					);
-					if (restoredIndex >= 0) {
-						nextIndex = restoredIndex;
-						current = nextTracks[restoredIndex];
-						resumeTime =
-							typeof saved.time === "number" && Number.isFinite(saved.time)
-								? Math.max(0, saved.time)
-								: 0;
-					}
-				}
+				const current = tracks[index];
 				const keepCurrent =
 					assetTrack === current ||
 					intent ||
 					!!audio.getAttribute("src") ||
 					resumeTime > 0;
+				// Merely displaying a backup track must not pin it after the playlist changes.
+				let nextIndex = keepCurrent
+					? nextTracks.findIndex(
+							(track) => songIdentity(track.url) === songIdentity(current.url),
+						)
+					: 0;
 				tracks = [...nextTracks];
 				if (keepCurrent) {
 					// Preserve the active object as well as audio/lyric requests and progress.

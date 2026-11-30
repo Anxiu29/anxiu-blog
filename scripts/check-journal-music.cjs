@@ -776,6 +776,14 @@ const settle = async () => {
  const songB={title:'B',artist:'Singer B',url:'https://api.i-meto.com/meting/api?server=netease&type=url&id=456'};
  const reordered=[songB,{...songA,url:songA.url.replace('auth=old','auth=new')}];
  {
+  const s=syncedSetup(async()=>response(reordered),undefined,[songA,songB]);await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'B','an untouched fallback selection must follow the latest playlist first song');
+  assert.equal(s.audio.src,'');assert.equal(s.audio.playCalls,0);
+  s.get('[data-music-toggle]').emit('click');await flush();
+  assert.match(s.audio.src,/id=456/,'first explicit play uses the updated first song');
+ }
+ console.log('PASS default order: a reordered playlist replaces the untouched backup first song without autoplay.');
+ {
   let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r),undefined,[songA,songB]);
   s.get('[data-music-toggle]').emit('click');await flush();s.audio.currentTime=37;
   const src=s.audio.src,calls=s.audio.playCalls;
@@ -797,8 +805,8 @@ const settle = async () => {
  }
  {
   const s=syncedSetup(async()=>response(reordered),{index:0,time:53,url:songA.url},[songA,songB]);await flush();
-  assert.equal(s.audio.playCalls,0);assert.equal(s.get('[data-music-title]').textContent,'A');
-  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,53,'sync preserves stored progress');
+  assert.equal(s.audio.playCalls,0);assert.equal(s.get('[data-music-title]').textContent,'B','a fresh visit follows the latest first song rather than the previous session selection');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,0,'old progress must not leak into the new first song');
  }
  console.log('PASS uninterrupted default sync: song IDs survive reordering/token changes, active removed songs finish and saved progress/search/lyrics remain intact.');
  {
@@ -815,13 +823,13 @@ const settle = async () => {
  console.log('PASS sync races: manual source wins over stale automatic response and default can sync on return.');
  {
   const s=syncedSetup(async()=>response(reordered),{index:0,time:53,url:songB.url},[songA,songB]);await flush();
-  assert.equal(s.get('[data-music-title]').textContent,'B','refresh restores by song identity after previous sync saved a reordered index');
-  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,53);
+  assert.equal(s.get('[data-music-title]').textContent,'B','refresh follows current order even when saved index disagrees');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,0,'fresh visit starts the first song from the beginning');
  }
  {
   const s=syncedSetup(async()=>response(remote),{index:0,time:29,url:'https://example.com/new.mp3'},[songA,songB]);await flush();
   assert.equal(s.get('[data-music-title]').textContent,'New song');
-  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,29,'new songs absent from backup regain progress once sync resolves');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,0,'the latest first song starts fresh even when a previous session saved progress');
  }
- console.log('PASS sync resume: refresh restores the saved song and position across reordered or newly added default songs.');
+ console.log('PASS fresh visits: latest playlist order wins over saved indexes, songs and progress; live playback remains uninterrupted.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

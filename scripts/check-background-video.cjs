@@ -82,9 +82,14 @@ const settle = () => new Promise(r=>setImmediate(r));
 
 const settingsModule={exports:{}};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'src/scripts/background-settings.ts'),'utf8'),{compilerOptions:{target:99,module:1}}).outputText,{exports:settingsModule.exports,module:settingsModule});
-assert.equal(settingsModule.exports.DEFAULT_BACKGROUND.mode,'image','first visit must use a static image');
+const firstVisit = settingsModule.exports.readBackground({getItem:()=>null});
+assert.equal(firstVisit.mode,'video','first visit selects a dynamic wallpaper');
+assert.equal(firstVisit.video,'luo-xiaohei');
+const initialPlayback = setup();
+initialPlayback.player.sync(firstVisit.mode==='video',firstVisit.videoPaused,firstVisit.videoAutoplay);
+assert.equal(initialPlayback.video.playCalls,1,'default Luo wallpaper starts silent playback');
 assert.equal(settingsModule.exports.readBackground({getItem:()=>JSON.stringify({version:1,mode:'video',video:'luo-xiaohei'})}).mode,'video','saved Luo wallpaper remains selected');
-console.log('PASS static default and retained Luo video preferences');
+console.log('PASS dynamic Luo default starts playback and saved wallpaper preferences are retained');
 
 const savedPlayback = settingsModule.exports.readBackground({getItem:()=>JSON.stringify({version:1,mode:'video',video:'luo-xiaohei',videoAutoplay:true,videoPaused:false})});
 assert.equal(savedPlayback.videoAutoplay,true,'explicit wallpaper playback must survive page reloads');

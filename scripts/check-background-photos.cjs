@@ -24,7 +24,9 @@ const context={exports:{},Blob,indexedDB,console};vm.runInNewContext(compile('sc
  const settings={exports:{}};vm.runInNewContext(compile('scripts/background-settings.ts'),settings);
  const retained=settings.exports.normalizeBackground({version:1,mode:'video',video:'luo-xiaohei',videoPaused:true,overlay:65,blur:3});
  assert.equal(retained.mode,'video');assert.equal(retained.video,'luo-xiaohei');assert.equal(retained.videoPaused,true);
- assert.equal(settings.exports.DEFAULT_BACKGROUND.mode,'image');
+ assert.equal(settings.exports.readBackground({getItem:()=>null}).mode,'video');
+ const savedImage=settings.exports.readBackground({getItem:()=>JSON.stringify({version:1,mode:'image',wallpaper:'mist-lake'})});
+ assert.equal(savedImage.mode,'image','new defaults must preserve an explicit saved image preference');assert.equal(savedImage.wallpaper,'mist-lake');
  const local=settings.exports.normalizeBackground({version:1,mode:'video',video:'local',videoPaused:true});
  assert.equal(local.mode,'video');assert.equal(local.video,'local');assert.equal(local.videoPaused,true);
  for(const video of ['night-cuddle','unknown']){
