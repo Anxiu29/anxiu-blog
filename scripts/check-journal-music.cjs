@@ -131,6 +131,10 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 				: JSON.stringify(saved);
 	const window = new Element();
 	const timers = new Set();
+	const intervals = new Set();
+	let clock = Date.now();
+	class Clock extends Date { static now() { return clock; } }
+	const documentEvents = new Element();
 	const helperContext = { exports: {}, URL, URLSearchParams, AbortController, DOMException, setTimeout, clearTimeout, fetch: (...args) => ctx.fetch(...args) };
 	vm.runInNewContext(ts.transpileModule(fs.readFileSync(require("node:path").join(__dirname, "../src/scripts/music-sources.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, helperContext);
 	const ctx = {
@@ -139,11 +143,11 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 		URL,
 		fetch: syncOptions?.fetch || (async () => { throw Error("No unexpected external request"); }),
 		exports: {},
-		document: { body: { dataset: { musicPage: String(page) } }, createElement: (tag) => new Element(tag), querySelector: get, querySelectorAll: () => rows },
+		document: { hidden: false, addEventListener: (...args) => documentEvents.addEventListener(...args), body: { dataset: { musicPage: String(page) } }, createElement: (tag) => new Element(tag), querySelector: get, querySelectorAll: () => rows },
 		navigator: {},
 		window,
 		console,
-		Date,
+		Date: Clock,
 		DOMException,
 		sessionStorage: {
 			getItem() {
@@ -160,6 +164,8 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 			return fn;
 		},
 		clearTimeout: (id) => timers.delete(id),
+		setInterval: (fn) => { intervals.add(fn); return fn; },
+		clearInterval: (id) => intervals.delete(id),
 	};
 	vm.runInNewContext(compiled, ctx);
 	ctx.exports.initializeJournalMusic();
@@ -170,6 +176,9 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 		rows,
 		window,
 		timers,
+		intervals,
+		documentEvents,
+		advance: (ms) => { clock += ms; },
 		setFetch: (fn) => { ctx.fetch = fn; },
 		saved: () => JSON.parse(stored),
 		init: ctx.exports.initializeJournalMusic,
@@ -395,7 +404,7 @@ const settle = async () => {
  s.get('[data-music-curated]').emit('click');
  assert.equal(s.get('[data-music-title]').textContent,'A');assert.equal(s.audio.paused,true);
  // A slow response must not replace the curated choice after cancellation.
- let resolve;s.setFetch(()=>new Promise(r=>resolve=r));s.get('#music-playlist-input').value='123';
+ let resolve;s.setFetch(()=>new Promise(r=>{resolve ??= r;}));s.get('#music-playlist-input').value='123';
  s.get('#music-online-form').emit('submit');s.get('[data-music-curated]').emit('click');
  resolve({ok:true,text:async()=>JSON.stringify([{title:'Stale',url:'https://example.com/stale'}])});await flush();
  assert.equal(s.get('[data-music-title]').textContent,'A');
@@ -765,6 +774,43 @@ const settle = async () => {
  }
  console.log('PASS default sync: automatic load, latest default queue, no autoplay/open drawer and no duplicate navigation requests.');
  {
+  let generation=0,calls=0;
+  const s=syncedSetup(async()=>{calls++;return response([{title:'Revision '+generation,url:'https://example.com/revision-'+generation+'.mp3'}]);});
+  await flush();generation=1;
+  s.get('[data-music-refresh]').emit('click');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Revision 1','manual refresh must fetch a changed playlist after a successful sync');
+  assert.equal(s.audio.playCalls,0);
+  assert.equal(s.intervals.size,1,'one periodic refresh is registered');
+  s.init();s.changePage(true);s.changePage(false);assert.equal(s.intervals.size,1,'navigation cannot multiply refresh timers');
+  generation=2;s.advance(60000);for(const refresh of s.intervals)refresh();await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Revision 2','a visible open page adopts playlist updates automatically');
+  generation=3;s.advance(6000);s.window.emit('focus');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Revision 3','returning to the blog checks for changed playlist content');
+  const before=calls;s.window.emit('focus');s.documentEvents.emit('visibilitychange');await flush();
+  assert.equal(calls,before,'focus and visibility bursts are deduplicated');
+  s.get('[data-music-toggle]').emit('click');await flush();s.audio.currentTime=26;
+  const src=s.audio.src, plays=s.audio.playCalls;
+  generation=4;s.get('[data-music-refresh]').emit('click');await flush();
+  assert.equal(s.audio.src,src);assert.equal(s.audio.currentTime,26);assert.equal(s.audio.playCalls,plays);assert.equal(s.audio.paused,false);
+  assert.equal(s.get('[data-music-title]').textContent,'Revision 3','refresh cannot interrupt active playback');
+  s.get('[data-music-next]').emit('click');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Revision 4','next uses the freshly updated queue');
+ }
+ console.log('PASS live playlist updates: manual refresh, periodic refresh and focus adopt changed data, navigation stays single-bound, and playback remains continuous.');
+ {
+  const s=syncedSetup(async()=>response([{title:'Fresh verified queue',url:'https://example.com/fresh.mp3'}]));await flush();
+  s.setFetch(async(url)=>{if(new URL(url).hostname==='api.i-meto.com')throw Error('primary failed');return response([{title:'Old backup',url:'https://example.com/old.mp3'}]);});
+  s.get('[data-music-refresh]').emit('click');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Fresh verified queue','a failed refresh cannot roll a previously updated queue back to older backup data');
+  assert.equal(s.panel.dataset.defaultSync,'retained');assert.match(s.get('[data-music-source-note]').textContent,/保留/);
+ }
+ {
+  const s=syncedSetup(async(url)=>{if(new URL(url).hostname==='api.i-meto.com')throw Error('primary failed');return response([{title:'Backup',url:'https://example.com/backup.mp3'}]);});await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Backup');assert.equal(s.panel.dataset.defaultSync,'backup');
+  assert.match(s.get('[data-music-source-note]').textContent,/延迟/,'backup data must not claim to be freshly synchronized from NetEase');
+ }
+ console.log('PASS stale backup protection: unavailable primary keeps a previously updated queue; first-visit backup is visibly marked as possibly delayed.');
+ {
   const s=syncedSetup(async()=>({ok:true,text:async()=>'[]'}));await flush();
   assert.equal(s.panel.dataset.defaultSync,'fallback');
   assert.match(s.get('[data-music-status]').textContent,/备用/,'failed synchronization explains the available fallback');
@@ -787,7 +833,7 @@ const settle = async () => {
  }
  console.log('PASS default order: a reordered playlist replaces the untouched backup first song without autoplay.');
  {
-  let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r),undefined,[songA,songB]);
+  let resolve;const s=syncedSetup(()=>new Promise(r=>{resolve ??= r;}),undefined,[songA,songB]);
   s.get('[data-music-toggle]').emit('click');await flush();s.audio.currentTime=37;
   const src=s.audio.src,calls=s.audio.playCalls;
   s.get('#music-track-search').value='A';s.get('#music-track-search').emit('input');
@@ -800,7 +846,7 @@ const settle = async () => {
   s.get('[data-music-next]').emit('click');await flush();assert.equal(s.get('[data-music-title]').textContent,'B');
  }
  {
-  let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r),undefined,[songA,songB]);
+  let resolve;const s=syncedSetup(()=>new Promise(r=>{resolve ??= r;}),undefined,[songA,songB]);
   s.get('[data-music-toggle]').emit('click');await flush();s.audio.currentTime=18;
   resolve(response(remote));await flush();
   assert.equal(s.get('[data-music-title]').textContent,'A','removed active song finishes without interruption');assert.equal(s.audio.currentTime,18);assert.equal(s.audio.paused,false);
@@ -814,7 +860,7 @@ const settle = async () => {
  }
  console.log('PASS uninterrupted default sync: song IDs survive reordering/token changes, active removed songs finish and saved progress/search/lyrics remain intact.');
  {
-  let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r));
+  let resolve;const s=syncedSetup(()=>new Promise(r=>{resolve ??= r;}));
   s.setFetch(async()=>response([{title:'Personal',url:'https://example.com/personal.mp3'}]));
   s.get('#music-playlist-input').value='123';s.get('#music-online-form').emit('submit');await flush();
   s.get('[data-music-toggle]').emit('click');await flush();const calls=s.audio.playCalls;

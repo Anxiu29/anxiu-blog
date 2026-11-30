@@ -56,6 +56,7 @@ export function initializeJournalMusic() {
 	let curatedTracks = tracks;
 	let defaultRequest: AbortController | undefined;
 	let defaultSynced = false;
+	let lastDefaultAttempt = 0;
 	let defaultSourceNote = "默认歌单 · 在线播放";
 	let sourceKind: "curated" | "online" = "curated";
 	let sourceView: "curated" | "online" = "curated";
@@ -692,6 +693,10 @@ export function initializeJournalMusic() {
 			sourceKind === "curated"
 				? "正在使用：默认歌单"
 				: `正在使用：${sourceLink.textContent}`;
+		const refresh = find<HTMLButtonElement>("[data-music-refresh]");
+		refresh.hidden = sourceKind !== "curated";
+		refresh.disabled = !!defaultRequest;
+		refresh.textContent = defaultRequest ? "更新中…" : "刷新歌单";
 		find("[data-music-source-note]").textContent =
 			sourceKind === "curated"
 				? defaultSourceNote
@@ -1078,9 +1083,10 @@ export function initializeJournalMusic() {
 		defaultSourceNote = "默认歌单 · 使用备用列表";
 		renderSourceView();
 	}
-	async function syncDefaultPlaylist() {
+	async function syncDefaultPlaylist(force = false) {
 		const source = config.dataset.defaultPlaylist;
-		if (!source || defaultSynced || defaultRequest) return;
+		if (!source || (!force && defaultSynced) || defaultRequest) return;
+		lastDefaultAttempt = Date.now();
 		const request = new AbortController();
 		defaultRequest = request;
 		panel.dataset.defaultSync = "pending";
@@ -1088,15 +1094,27 @@ export function initializeJournalMusic() {
 		renderSourceView();
 		try {
 			const id = parsePlaylistInput(source, "netease");
+			let usingBackup = false;
 			const nextTracks = await loadMetingPlaylist(
 				{ server: "netease", id },
 				request.signal,
+				undefined,
+				() => {
+					usingBackup = true;
+				},
 			);
 			if (request.signal.aborted || defaultRequest !== request) return;
+			if (usingBackup && defaultSynced) {
+				panel.dataset.defaultSync = "retained";
+				defaultSourceNote = "默认歌单 · 主接口暂不可用，保留上次歌单";
+				return;
+			}
 			curatedTracks = nextTracks;
-			defaultSynced = true;
-			panel.dataset.defaultSync = "synced";
-			defaultSourceNote = "默认歌单 · 已自动同步网易云";
+			defaultSynced = !usingBackup;
+			panel.dataset.defaultSync = usingBackup ? "backup" : "synced";
+			defaultSourceNote = usingBackup
+				? "默认歌单 · 备用接口数据，更新可能有延迟"
+				: `默认歌单 · 上次更新 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
 			if (sourceKind === "curated") {
 				const current = tracks[index];
 				const keepCurrent =
@@ -1127,21 +1145,49 @@ export function initializeJournalMusic() {
 				renderTrack();
 				renderProgress();
 				renderPlayback();
-				if (!keepCurrent) message("歌单已同步，点击播放开始听。");
+				if (!keepCurrent)
+					message(
+						usingBackup
+							? "已载入备用歌单，更新可能有延迟，可点击刷新重试。"
+							: "歌单已同步，点击播放开始听。",
+					);
 				save();
 			}
 		} catch {
 			if (request.signal.aborted || defaultRequest !== request) return;
 			panel.dataset.defaultSync = "fallback";
-			defaultSourceNote = "默认歌单 · 同步暂不可用，使用备用列表";
+			defaultSourceNote = defaultSynced
+				? "默认歌单 · 刷新失败，保留上次歌单"
+				: "默认歌单 · 同步暂不可用，使用备用列表";
 			if (sourceKind === "curated" && version === 0 && !intent)
-				message("暂时无法同步歌单，可先播放备用列表。");
+				message(
+					defaultSynced
+						? "暂时无法刷新，已保留上次更新的歌单。"
+						: "暂时无法同步歌单，可先播放备用列表。",
+				);
 		} finally {
 			if (defaultRequest === request) {
 				defaultRequest = undefined;
 				renderSourceView();
 			}
 		}
+	}
+	find("[data-music-refresh]").addEventListener("click", () => {
+		void syncDefaultPlaylist(true);
+	});
+	function refreshDefaultIfDue() {
+		if (
+			document.hidden ||
+			sourceKind !== "curated" ||
+			Date.now() - lastDefaultAttempt < 5000
+		)
+			return;
+		void syncDefaultPlaylist(true);
+	}
+	if (config.dataset.defaultPlaylist) {
+		window.addEventListener("focus", refreshDefaultIfDue);
+		document.addEventListener("visibilitychange", refreshDefaultIfDue);
+		setInterval(refreshDefaultIfDue, 60000);
 	}
 	find("[data-music-online]").addEventListener("click", () => {
 		sourceView = "online";

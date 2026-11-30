@@ -34,23 +34,25 @@ const lines = m.parseLrc('[ar:Artist]\n[00:02.50][00:04.005]Two\n[00:01]One\n[99
 assert.equal(lines.length,4); assert.equal(lines[0].time,1); assert.equal(lines[1].time,2.5); assert.equal(lines[2].time,4.005); assert.equal(lines[3].text,'<script>x</script>');
 assert.equal(m.activeLyricIndex(lines,0),-1);assert.equal(m.activeLyricIndex(lines,2.5),1);assert.equal(m.activeLyricIndex(lines,999),3);
 (async()=>{
- // A stalled primary must not prevent a healthy backup from starting or winning.
+ // A quick cached backup must not beat the fresher primary playlist.
  {
-  let primarySignal, backupStarted=false, finished=false;
-  const loading=m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal,async(url,options)=>{
-   if(new URL(url).hostname==='api.i-meto.com'){
-    primarySignal=options.signal;
-    return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('cancel','AbortError')),{once:true}));
-   }
-   backupStarted=true;
-   return {ok:true,text:async()=>JSON.stringify([{title:'Fast backup',url:'https://example.com/fast.mp3'}])};
+  let resolvePrimary, finished=false;
+  const loading=m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal,async(url)=>{
+   if(new URL(url).hostname==='api.i-meto.com')return new Promise(resolve=>resolvePrimary=resolve);
+   return {ok:true,text:async()=>JSON.stringify([{title:'Old cached song',url:'https://example.com/old.mp3'}])};
   }).then(tracks=>{finished=true;return tracks;});
   for(let i=0;i<30;i++)await Promise.resolve();
-  assert.equal(backupStarted,true,'healthy backup starts without waiting for the primary timeout');
-  assert.equal(finished,true,'valid backup resolves while primary is stalled');
-  const tracks=await loading;
-  assert.equal(tracks[0].title,'Fast backup');
-  assert.equal(primarySignal.aborted,true,'the losing request is cancelled after a valid winner');
+  assert.equal(finished,false,'a faster cached backup must not finalize synchronization while primary is available');
+  resolvePrimary({ok:true,text:async()=>JSON.stringify([{title:'Latest song',url:'https://example.com/latest.mp3'}])});
+  assert.equal((await loading)[0].title,'Latest song','primary ordering wins even when its response arrives later');
+ }
+ // Backup stays available if the primary really fails.
+ {
+  const tracks=await m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal,async(url)=>{
+   if(new URL(url).hostname==='api.i-meto.com')throw Error('primary unavailable');
+   return {ok:true,text:async()=>JSON.stringify([{title:'Backup song',url:'https://example.com/backup.mp3'}])};
+  });
+  assert.equal(tracks[0].title,'Backup song');
  }
  // The first HTTP response is not a winner until its body is usable.
  {
@@ -71,7 +73,7 @@ assert.equal(m.activeLyricIndex(lines,0),-1);assert.equal(m.activeLyricIndex(lin
   await assert.rejects(loading,{name:'AbortError'});
   assert.ok(signals.every(signal=>signal.aborted),'cancellation reaches all requests');
  }
- console.log('PASS playlist latency: fastest valid response wins, a stalled primary never blocks backup, invalid metadata cannot win, and cancellation stops all requests.');
+ console.log('PASS playlist freshness: primary wins over faster cached backup; failure uses valid backup and cancellation stops all transports.');
  let calls=0;
  const tracks = await m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal, async (_url, opts)=>{calls++;assert.equal(opts.credentials,'omit');assert.equal(opts.cache,'no-store','playlist refresh bypasses browser cache');return {ok:true,text:async()=>calls===1?'<html>broken</html>':JSON.stringify([{title:'Working',url:'https://example.com/good.mp3'}])};});
  assert.equal(calls,2);assert.equal(tracks[0].title,'Working');

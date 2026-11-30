@@ -36,7 +36,7 @@ const PlaylistHeading = embedded ? "h2" : "h3";
     <p id="music-online-help">默认歌单在打开或刷新博客时自动同步网易云，失败时使用备用列表。也可以手动加载其他公开歌单；部分歌曲可能无法播放。刷新后回到默认歌单。</p>
     <p id="music-source-status" data-music-source-status role="status" aria-live="polite"></p>
   </form>
-  <div class="music-playlist-heading"><PlaylistHeading>播放列表</PlaylistHeading><div class="music-queue-tools"><span data-music-count>{journalMusic.tracks.length} 首</span><button type="button" data-music-locate aria-label="在歌单中定位当前曲目">定位当前</button></div></div>
+  <div class="music-playlist-heading"><PlaylistHeading>播放列表</PlaylistHeading><div class="music-queue-tools"><span data-music-count>{journalMusic.tracks.length} 首</span><button type="button" data-music-refresh aria-label="刷新默认歌单">刷新歌单</button><button type="button" data-music-locate aria-label="在歌单中定位当前曲目">定位当前</button></div></div>
   <div class="music-queue-search"><label for="music-track-search"><Icon name="search"/><span class="sr-only">搜索当前歌单</span><input id="music-track-search" type="search" placeholder="在歌单里找歌名或歌手" autocomplete="off" maxlength="100"/></label><button type="button" data-music-search-clear hidden aria-label="清除歌单搜索"><Icon name="close"/></button><span data-music-filter-count role="status" aria-live="polite"></span></div>
   <p class="music-queue-empty" data-music-queue-empty hidden>这张歌单里暂时没找到，试试其他歌名或歌手。</p>
   <ol class="music-track-list" aria-label="音乐播放列表">{journalMusic.tracks.map((track, index)=><li><button type="button" data-music-track={index} aria-label={'播放 '+track.title} aria-pressed={index===0?'true':'false'}><span class="music-track-symbol" aria-hidden="true"><Icon name="music"/></span><span><strong>{track.title}</strong><small>{track.artist}</small></span><Icon name="play"/></button></li>)}</ol>

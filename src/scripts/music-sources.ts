@@ -170,6 +170,7 @@ export async function loadMetingPlaylist(
 	source: { server: MusicServer; id: string },
 	signal: AbortSignal,
 	fetcher: typeof fetch = fetch,
+	onBackup?: () => void,
 ): Promise<MusicTrack[]> {
 	signal.throwIfAborted();
 	const requests = endpoints.map(() => new AbortController());
@@ -177,9 +178,9 @@ export async function loadMetingPlaylist(
 	const timer = setTimeout(abort, 8000);
 	signal.addEventListener("abort", abort, { once: true });
 	try {
-		// A slow primary must not delay a healthy backup. Only validated metadata can win.
-		return await Promise.any(
-			endpoints.map(async (endpoint, index) => {
+		// Request both, but do not let a faster stale backup override the primary.
+		const attempts = endpoints
+			.map(async (endpoint, index) => {
 				signal.throwIfAborted();
 				const request = requests[index];
 				const url = new URL(endpoint);
@@ -201,8 +202,16 @@ export async function loadMetingPlaylist(
 				signal.throwIfAborted();
 				if (!tracks.length) throw Error();
 				return tracks;
-			}),
-		);
+			})
+			.map((attempt) => attempt.catch(() => undefined));
+		for (const [index, attempt] of attempts.entries()) {
+			const tracks = await attempt;
+			signal.throwIfAborted();
+			if (!tracks) continue;
+			if (index > 0) onBackup?.();
+			return tracks;
+		}
+		throw Error();
 	} catch {
 		signal.throwIfAborted();
 		throw new Error(
