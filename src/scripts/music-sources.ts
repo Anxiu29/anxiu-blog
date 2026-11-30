@@ -171,42 +171,48 @@ export async function loadMetingPlaylist(
 	signal: AbortSignal,
 	fetcher: typeof fetch = fetch,
 ): Promise<MusicTrack[]> {
-	for (const endpoint of endpoints) {
+	signal.throwIfAborted();
+	const requests = endpoints.map(() => new AbortController());
+	const abort = () => requests.forEach((request) => request.abort());
+	const timer = setTimeout(abort, 8000);
+	signal.addEventListener("abort", abort, { once: true });
+	try {
+		// A slow primary must not delay a healthy backup. Only validated metadata can win.
+		return await Promise.any(
+			endpoints.map(async (endpoint, index) => {
+				signal.throwIfAborted();
+				const request = requests[index];
+				const url = new URL(endpoint);
+				url.search = new URLSearchParams({
+					server: source.server,
+					type: "playlist",
+					id: source.id,
+				}).toString();
+				const response = await fetcher(url.href, {
+					signal: request.signal,
+					cache: "no-store",
+					credentials: "omit",
+					referrerPolicy: "no-referrer",
+				});
+				if (!response.ok) throw Error();
+				const text = await response.text();
+				if (text.length > 2000000) throw Error();
+				const tracks = normalizeMetingTracks(JSON.parse(text));
+				signal.throwIfAborted();
+				if (!tracks.length) throw Error();
+				return tracks;
+			}),
+		);
+	} catch {
 		signal.throwIfAborted();
-		const request = new AbortController();
-		const abort = () => request.abort();
-		signal.addEventListener("abort", abort, { once: true });
-		const timer = setTimeout(abort, 8000);
-		try {
-			const url = new URL(endpoint);
-			url.search = new URLSearchParams({
-				server: source.server,
-				type: "playlist",
-				id: source.id,
-			}).toString();
-			const response = await fetcher(url.href, {
-				signal: request.signal,
-				cache: "no-store",
-				credentials: "omit",
-				referrerPolicy: "no-referrer",
-			});
-			if (!response.ok) throw Error();
-			const text = await response.text();
-			if (text.length > 2000000) throw Error();
-			const tracks = normalizeMetingTracks(JSON.parse(text));
-			signal.throwIfAborted();
-			if (!tracks.length) throw Error();
-			return tracks;
-		} catch {
-			signal.throwIfAborted();
-		} finally {
-			clearTimeout(timer);
-			signal.removeEventListener("abort", abort);
-		}
+		throw new Error(
+			"暂时读不到这个歌单。请检查歌单是否公开、平台是否选对，或稍后重试；当前歌单仍可继续听。",
+		);
+	} finally {
+		clearTimeout(timer);
+		signal.removeEventListener("abort", abort);
+		abort();
 	}
-	throw new Error(
-		"暂时读不到这个歌单。请检查歌单是否公开、平台是否选对，或稍后重试；当前歌单仍可继续听。",
-	);
 }
 
 export function parseLrc(source: string): LyricLine[] {

@@ -745,7 +745,7 @@ const settle = async () => {
  {
   let calls=0;
   const s=syncedSetup(async(url)=>{calls++;assert.equal(new URL(url).searchParams.get('id'),'18638530828');return response(remote);});
-  assert.equal(calls,1,'default playlist is requested without opening settings');
+  assert.equal(calls,2,'both default playlist endpoints are requested without opening settings');
   await flush();
   assert.equal(s.get('[data-music-title]').textContent,'New song');
   assert.equal(s.get('[data-music-count]').textContent,'1 首');
@@ -754,7 +754,7 @@ const settle = async () => {
   assert.equal(s.audio.playCalls,0,'sync never starts playback');
   assert.equal(s.audio.src,'');
   assert.equal(s.panel.dataset.defaultSync,'synced');
-  s.init();s.changePage(true);s.changePage(false);await flush();assert.equal(calls,1,'persistent navigation does not duplicate sync');
+  s.init();s.changePage(true);s.changePage(false);await flush();assert.equal(calls,2,'persistent navigation does not duplicate sync');
   s.setFetch(async()=>response([{title:'Personal',url:'https://example.com/personal.mp3'}]));
   s.get('#music-playlist-input').value='123';s.get('#music-online-form').emit('submit');await flush();
   assert.equal(s.get('[data-music-title]').textContent,'Personal');
