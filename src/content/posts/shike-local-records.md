@@ -5,6 +5,10 @@ description: 围绕照片、文字记餐与本地数据管理，整理一个持�
 category: 项目实践
 tags: [Vue, TypeScript, IndexedDB, Capacitor]
 comment: false
+aiSummary:
+  text: "食刻把照片、文字或手动选食物的结果先放进草稿，经用户核对后再保存一餐。文章介绍常用条目、历史餐次、本地 IndexedDB 与 Capacitor 安卓界面的分工，并区分本地保存和联网识别；项目仍在开发，识别、份量与营养信息不能直接当作准确结论。"
+  source: Codex
+  contentHash: 571072481290c61a89b6d98c528c30f2ba25f8a4190ea95671c2fd1d5c8d2885
 ---
 食刻是一个持续开发中的中文饮食记录项目。它提供照片、文字描述与手动选食物等入口，并把整理结果先放进草稿，核对后再保存为正式记录。
 

@@ -5,6 +5,10 @@ description: 基于既有 GlassBoard 代码，整理 Dock、桌面组件与 Wind
 category: 维护实践
 tags: [Windows, 桌面应用, 维护实践]
 comment: false
+aiSummary:
+  text: "这份 GlassBoard 记录围绕既有 Windows 项目的维护展开，覆盖 Dock 拖动、多选与撤销、桌面组件、媒体会话和配置保存。文章强调恢复状态、异步响应及原有配置的回归检查，并区分原项目与维护改动；目前没有提供维护版下载，也未完成桌面交互测试。"
+  source: Codex
+  contentHash: f98b90857d7b63522bacc368318386b286378736763bfc284e515c56e927f565
 ---
 GlassBoard 是这一轮整理作品时加入的维护实践。这里展示的是基于已有代码的维护与适配；原代码的 MIT 许可证署名为森霖Sama，维护版本继续保留原有版权和第三方声明。
 

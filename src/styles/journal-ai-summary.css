@@ -1,0 +1,28 @@
+/* Layout inspiration: seasir.top/posts/ai-summary-tutorial/. Custom implementation. */
+.hyde-shell .article-ai-summary { margin: 0 0 24px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb,var(--accent) 4%,var(--panel)); color: var(--ink); overflow: hidden; }
+.hyde-shell .article-ai-summary > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; cursor: pointer; list-style: none; }
+.hyde-shell .article-ai-summary > summary::-webkit-details-marker { display: none; }
+.hyde-shell .summary-heading { display: inline-flex; align-items: center; gap: 9px; color: var(--accent); }
+.hyde-shell .summary-heading strong { font-size: 15px; font-weight: 650; letter-spacing: .02em; }
+.hyde-shell .summary-ai-mark { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: color-mix(in srgb,var(--accent) 11%,var(--panel)); font: 600 11px/1 ui-monospace,monospace; letter-spacing: -.04em; }
+.hyde-shell .summary-disclosure { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.hyde-shell .summary-disclosure svg { width: 14px; height: 14px; }
+.hyde-shell .article-ai-summary[open] .summary-disclosure svg { transform: rotate(180deg); }
+.hyde-shell .article-ai-summary[open] .summary-label-closed, .hyde-shell .article-ai-summary:not([open]) .summary-label-open { display: none; }
+.hyde-shell .summary-content { padding: 0 20px 16px; }
+.hyde-shell .summary-text { position: relative; margin: 0; font-size: 15px; line-height: 1.95; overflow-wrap: anywhere; }
+.hyde-shell .summary-typed { position: absolute; inset: 0; }
+.hyde-shell .article-ai-summary[data-summary-state="typing"] .summary-readable { color: transparent; text-shadow: none; }
+.hyde-shell .article-ai-summary[data-summary-state="typing"] .summary-typed:after { content: ""; display: inline-block; width: 2px; height: .9em; margin-left: 3px; vertical-align: -.06em; background: var(--accent); }
+.hyde-shell .summary-footnote { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin-top: 11px; padding-top: 9px; border-top: 1px solid color-mix(in srgb,var(--line) 65%,transparent); color: var(--muted); font-size: 12px; line-height: 1.7; }
+.hyde-shell .summary-footnote button { padding: 4px 0 4px 8px; min-height: 30px; border: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; }
+.hyde-shell .summary-footnote button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hyde-shell .article-ai-summary [hidden] { display: none !important; }
+.hyde-shell .article-ai-summary :is(summary,button):focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 6px; }
+@media(max-width:600px) {
+ .hyde-shell .article-ai-summary > summary { padding: 14px 16px; }
+ .hyde-shell .summary-content { padding: 0 16px 14px; }
+ .hyde-shell .summary-text { font-size: 14px; line-height: 1.9; }
+}
+@media(prefers-reduced-motion:reduce) { .hyde-shell .summary-typed { display: none !important; } .hyde-shell .article-ai-summary[data-summary-state="typing"] .summary-readable { color: inherit; } }
+@media print { .hyde-shell .article-ai-summary { display: none; } }

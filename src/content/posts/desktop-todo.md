@@ -5,6 +5,10 @@ description: 一个 Windows 桌面待办挂件，以及快捷记录、步骤清�
 category: 项目实践
 tags: [Electron, React, TypeScript, 桌面应用]
 comment: false
+aiSummary:
+  text: "这个 Windows 桌面待办把快捷记录、步骤清单、等待原因和完成日历放在一起。文章梳理任务跨日滚动、等待历史，以及 Electron、React 与本地文件的数据分工；搬移便携版时要一并保留 data 目录，博客里的交互示例也不保存真实任务。"
+  source: Codex
+  contentHash: 28d1595f0f795f4469ea629216a6bf4ffa8e54e397369aec4a782c39cc425f49
 ---
 桌面待办是一个面向 Windows 的个人项目。它把任务留在桌面上，提供快捷添加、步骤清单、等待记录和完成日历，让记录与回看都更方便。
 

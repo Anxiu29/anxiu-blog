@@ -53,7 +53,8 @@ for (const route of routes) {
 		checkedLinks++;
 	}
 	if (route.startsWith("/posts/")) {
-		assert.match(html, /class="article-guide"/);
+		assert.match(html, /data-ai-summary/);
+		if (route === "/posts/webhid-tool-guide/") assert.match(html, /class="article-guide"/);
 		assert.match(html, /class="article-attribution"/);
 	}
 	if (route === "/todo/") {

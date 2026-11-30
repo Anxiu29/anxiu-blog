@@ -1,0 +1,17 @@
+---
+import type { ArticleSummary } from "@/utils/article-summary";
+import Icon from "./Icon.astro";
+import "@/styles/journal-ai-summary.css";
+interface Props { summary: ArticleSummary; }
+const { summary } = Astro.props;
+---
+<details class="article-ai-summary" open data-ai-summary data-pagefind-ignore aria-label="AI 文章摘要">
+  <summary>
+    <span class="summary-heading" title={'由 '+summary.source+' 根据正文提前生成'}><span class="summary-ai-mark" aria-hidden="true">AI</span><strong>AI 摘要</strong></span>
+    <span class="summary-disclosure"><span class="summary-label-open">收起</span><span class="summary-label-closed">展开</span><Icon name="down"/></span>
+  </summary>
+  <div class="summary-content">
+    <p class="summary-text"><span class="summary-readable">{summary.text}</span><span class="summary-typed" aria-hidden="true" hidden></span></p>
+    <div class="summary-footnote"><span>AI 生成，内容以正文为准。</span><button type="button" data-summary-finish hidden>显示全文</button></div>
+  </div>
+</details>

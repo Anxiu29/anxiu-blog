@@ -7,6 +7,10 @@ category: 小站手记
 tags: [博客, 建设清单, Astro]
 pinned: false
 comment: false
+aiSummary:
+  text: "这份建设清单记录小站在阅读布局、搜索收藏、写作组件、开发工具与音乐播放上的整理进度，也交代网页待办和私人相册的边界。待办保存在当前浏览器，可导出备份；相册采用独立 ChronoFrame 本机方案，跨设备访问和公开部署尚未接入。"
+  source: Codex
+  contentHash: 0f96f25d0c80810fb88a80f6e67b7ac7727c1b8a35dd4b0d1a4d9e2d5addbb44
 ---
 
 最近重新整理博客，也把接下来想做的事情记在这里。比起不断增加入口，更希望每个页面都能认真读、顺手用。

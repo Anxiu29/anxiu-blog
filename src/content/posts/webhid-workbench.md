@@ -12,6 +12,10 @@ readingGuide:
     - 在支持 WebHID 的浏览器中打开目标网页并连接设备。
     - 阅读脚本的匹配域名、安装方式和复刻功能限制。
   outcome: 按单次操作捕获增量快照，写清备注，并在刷新前导出 JSON。
+aiSummary:
+  text: "WebHID Workbench 脚本记录当前网页的 WebHID 调用与报告事件，用增量快照、备注和 JSON 导出把一次操作与报文对应起来。它不能替代系统级 USB 抓包，记录也会随页面刷新丢失；复刻只发送 OUT 报文，使用前需核对设备和快照，实际生效仍要结合协议验证。"
+  source: Codex
+  contentHash: cc48e57acfb1c4327bb3e5c1a000f54f5a86f1d03d68f86810155a48f3d6f87d
 ---
 调试键鼠网页驱动时，单看界面的变化，很难知道一次点击到底触发了哪些设备指令。WebHID Workbench 油猴脚本会在匹配的页面里加入悬浮工作台，帮助把操作与报文对应起来。
 

@@ -1,3 +1,4 @@
+import { initializeArticleSummary, stopArticleSummary } from "./article-summary";
 import { initializeArchiveFilter } from "./archive-filter";
 import { initializeBookmarkDiscovery } from "./bookmark-discovery";
 import { initializeDailyQuote } from "./daily-quote";
@@ -37,11 +38,13 @@ export function initializeJournalPage() {
 	initializeArticleToc();
 	initializeReadingResume();
 	initializeArticleImages();
+	initializeArticleSummary();
 	initializeArchiveFilter();
 	initializeBookmarkDiscovery();
 }
 
 export function prepareJournalSwap(event: Event) {
+	stopArticleSummary();
 	const next = (event as Event & { newDocument: Document }).newDocument;
 	if (!next) return;
 	checkedAppearanceRadios = [

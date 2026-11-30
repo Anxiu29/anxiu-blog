@@ -5,6 +5,10 @@ description: 从一份网页 FPS 演示获得灵感，用 Three.js 串起场景�
 category: 项目实践
 tags: [Three.js, WebGL, JavaScript, 小游戏]
 comment: false
+aiSummary:
+  text: "《雾镇夜行》用 Three.js 将雨夜古镇、线索探索、三盏镇灯与追踪躲藏串成单关卡原型。文章记录玩法选择、画面与性能取舍，以及将素材打包成离线 HTML 的过程；同时保留第三方许可，并说明完整通关、实体手机和不同显卡性能仍待核对。"
+  source: Codex
+  contentHash: 110241c4ab998f5bf20ccc3507faab17723d9a506dd9617a9df8274b665f914f
 ---
 最开始，我看到了一份名为《几猫国产3A大作_V1.html》的网页 FPS 演示。它的页面标注了 Fable 5.2，让我想试试：换一个题材，能不能也把场景、交互和完整目标放进一个 HTML？
 

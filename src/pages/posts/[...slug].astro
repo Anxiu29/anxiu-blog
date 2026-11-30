@@ -3,6 +3,8 @@ import { type CollectionEntry, render } from "astro:content";
 import Comment from "@/components/comment/index.astro";
 import EncryptedPost from "@/components/features/EncryptedPost.astro";
 import KatexManager from "@/components/features/KatexManager.astro";
+import AiSummary from "@/components/journal/AiSummary.astro";
+import { resolveArticleSummary } from "@/utils/article-summary";
 import ArticleDetails from "@/components/journal/ArticleDetails.astro";
 import Icon from "@/components/journal/Icon.astro";
 import ImageViewer from "@/components/journal/ImageViewer.astro";
@@ -41,6 +43,7 @@ const toc = (entry.data.password ? [] : headings)
 const date = entry.data.published.toISOString().slice(0, 10);
 const media = await getPostMedia(entry.id, entry.data);
 const stats = getReadingStats(entry.body);
+const aiSummary = resolveArticleSummary(entry);
 const modified = entry.data.updated?.toISOString().slice(0, 10);
 const structuredData = {
 	"@context": "https://schema.org",
@@ -72,8 +75,9 @@ const related =
   <div class="article-layout"><LeftSidebar/>
     <article class="article-column">
       {!entry.data.templateDemo&&!entry.data.password&&<ReadingState/>}
+      {aiSummary&&<AiSummary summary={aiSummary}/>}
       {media&&(media.frontmatter||!entry.id.startsWith('fog-town-nightwalk'))&&<figure class:list={["article-project-cover", {"full-size-cover": media.fullSize}]} style={media.position ? `--post-image-position: ${media.position}` : undefined}><JournalImage media={media} alt={media.caption} loading="eager" priority sizes="(min-width:1351px) 912px, (min-width:1051px) 70vw, 100vw"/><figcaption>{media.caption}</figcaption></figure>}
-      {!entry.data.password&&(entry.data.readingGuide || entry.data.description)&&<section class="article-guide" aria-label="文章导读"><span><Icon name="book"/>{entry.data.readingGuide ? '开始之前' : '文章导读'}</span>{entry.data.readingGuide ? <dl class="reading-guide-facts"><div><dt>适合谁</dt><dd>{entry.data.readingGuide.audience}</dd></div><div><dt>先准备</dt><dd><ul>{entry.data.readingGuide.preparation.map(item => <li>{item}</li>)}</ul></dd></div><div><dt>读完以后</dt><dd>{entry.data.readingGuide.outcome}</dd></div></dl> : <p>{entry.data.description}</p>}</section>}
+      {!entry.data.password&&(entry.data.readingGuide || (!aiSummary && entry.data.description))&&<section class="article-guide" aria-label="文章导读"><span><Icon name="book"/>{entry.data.readingGuide ? '开始之前' : '文章导读'}</span>{entry.data.readingGuide ? <dl class="reading-guide-facts"><div><dt>适合谁</dt><dd>{entry.data.readingGuide.audience}</dd></div><div><dt>先准备</dt><dd><ul>{entry.data.readingGuide.preparation.map(item => <li>{item}</li>)}</ul></dd></div><div><dt>读完以后</dt><dd>{entry.data.readingGuide.outcome}</dd></div></dl> : <p>{entry.data.description}</p>}</section>}
       {topic&&<SeriesOverview entryId={entry.id}/>}
       {(toc.length>0||entry.data.password)&&<details class="mobile-toc" data-toc-region hidden={!!entry.data.password}><summary>本文目录</summary><nav aria-label="本文目录" data-toc-items>{toc.map(h=><a class:list={{nested:h.depth===3}} href={'#'+h.slug} data-toc-link>{h.text}</a>)}</nav></details>}
       {entry.data.password?<EncryptedPost password={entry.data.password} slug={entry.id} hint={entry.data.passwordHint}><div class="article-body"><Content/></div></EncryptedPost>:<div class="article-body"><Content/></div>}
