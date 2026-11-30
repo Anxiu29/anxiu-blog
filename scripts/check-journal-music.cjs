@@ -554,10 +554,15 @@ const settle = async () => {
 
 {
  const s=setup();const image=s.get('[data-music-widget]').querySelector('[data-widget-cover]');const cover=s.get('[data-music-cover]');
+ const backdrop=s.get('[data-music-widget]').querySelector('[data-widget-backdrop]');
+ assert.equal(backdrop.hidden,true,'decorative background makes no initial image request');
+ assert.equal(backdrop.getAttribute('src'),null);
  assert.equal(image.hidden,true,'widget does not request artwork on initialization');
  cover.setAttribute('src','https://example.com/album.jpg');cover.emit('load');
  assert.equal(image.getAttribute('src'),'https://example.com/album.jpg','widget mirrors successfully loaded album artwork');assert.equal(image.hidden,false);
+ assert.equal(backdrop.getAttribute('src'),image.getAttribute('src'),'background reuses the already loaded cover');assert.equal(backdrop.hidden,false);
  cover.emit('error');assert.equal(image.hidden,true,'failed artwork returns to music mark');
+ assert.equal(backdrop.hidden,true,'failed artwork restores the plain blue background');assert.equal(backdrop.getAttribute('src'),null);
  assert.equal(image.getAttribute('src'),null);assert.equal(s.audio.playCalls,0,'artwork never starts audio');
  console.log('PASS compact music artwork: no initial request, loaded cover shared, failure returns to music mark without playback.');
 }

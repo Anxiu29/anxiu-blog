@@ -412,8 +412,10 @@ export function initializeJournalMusic() {
 		widget.dataset.error = String(
 			!!audio.error || status.dataset.error === "true",
 		);
-		const artwork = get<HTMLImageElement>("[data-widget-cover]");
-		if (artwork) {
+		// Both surfaces reuse artwork only after the shared cover has loaded.
+		for (const selector of ["[data-widget-cover]", "[data-widget-backdrop]"]) {
+			const artwork = get<HTMLImageElement>(selector);
+			if (!artwork) continue;
 			const src = cover.hidden ? null : cover.getAttribute("src");
 			artwork.hidden = !src;
 			if (src) {

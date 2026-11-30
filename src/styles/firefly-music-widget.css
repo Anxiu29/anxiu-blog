@@ -1,7 +1,12 @@
 /* MIT: adapted from Firefly-hyde MusicPlayer.astro and WidgetLayout.astro.
    Original utility dimensions are expressed here without a global Tailwind reset. */
-.hyde-shell .firefly-music.sidebar-music-card { --ff-primary: #8593e5; --ff-button: #edf0ff; --ff-text: #30343b; --ff-muted: #969ba5; padding: 16px; text-align: left; border-radius: 16px; background: var(--panel); }
-.dark .hyde-shell .firefly-music.sidebar-music-card { --ff-primary: #b0bdff; --ff-button: #353e5c; --ff-text: #edf0f6; --ff-muted: #99a1b2; }
+.hyde-shell .firefly-music.sidebar-music-card { --ff-primary: var(--accent); --ff-button: color-mix(in srgb,var(--accent) 12%,var(--panel)); --ff-text: var(--ink); --ff-muted: var(--muted); position: relative; isolation: isolate; overflow: hidden; padding: 16px; text-align: left; border-radius: 16px; background: var(--panel); }
+/* A quiet blue sleeve before playback; the album adds color only after it loads. */
+.firefly-music .ff-widget-backdrop { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; border-radius: inherit; background: radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent) 17%,transparent),transparent 76%),linear-gradient(155deg,var(--panel),color-mix(in srgb,var(--accent) 5%,var(--panel))); }
+.firefly-music .ff-widget-backdrop::after { content: ""; position: absolute; width: 164px; height: 164px; top: -72px; right: -62px; border: 1px solid color-mix(in srgb,var(--accent) 11%,transparent); border-radius: 50%; box-shadow: 0 0 0 22px color-mix(in srgb,var(--accent) 3%,transparent),0 0 0 44px color-mix(in srgb,var(--accent) 2%,transparent); }
+.firefly-music .ff-widget-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(9px) saturate(.65); transform: scale(1.12); opacity: .16; mask-image: linear-gradient(160deg,#000 15%,#0006 72%,transparent); }
+.dark .firefly-music .ff-widget-backdrop img { opacity: .12; }
+@media(prefers-reduced-transparency:reduce) { .firefly-music .ff-widget-backdrop img { display: none; } }
 .firefly-music [hidden] { display: none !important; }
 .hyde-shell .firefly-music .ff-widget-title { display: block; position: relative; margin: 0 0 8px; padding-left: 16px; font-size: 18px; font-weight: 700; line-height: 1.5; color: var(--ff-text); }
 .firefly-music .ff-widget-title::before { content: ""; position: absolute; left: 0; top: 5.5px; width: 4px; height: 16px; border-radius: 4px; background: var(--ff-primary); }

@@ -37,7 +37,7 @@ assert.equal(m.activeLyricIndex(lines,0),-1);assert.equal(m.activeLyricIndex(lin
  assert.equal(typeof m.loadVerifiedPlaylist,'function','default playlist must be verified against the direct endpoint');
  const verifiedPayload={source:'netease-direct',playlistId:'18638530828',trackCount:1,tracks:[{title:'Current song',url:'https://example.com/current.mp3'}],revision:'a'.repeat(64),checkedAt:1796011000000,upstreamUpdatedAt:1796010000000};
  const verified=await m.loadVerifiedPlaylist('18638530828',new AbortController().signal,async(url,options)=>{
-  assert.equal(new URL(url,'https://blog.test').pathname,'/api/music-playlist');
+  assert.equal(new URL(url,'https://blog.test').pathname,'/api/music-playlist/');
   assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');
   return {ok:true,text:async()=>JSON.stringify(verifiedPayload)};
  });

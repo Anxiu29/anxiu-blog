@@ -7,6 +7,7 @@ import { Icon } from "astro-icon/components";
 import "@/styles/firefly-music-widget.css";
 ---
 <section class="j-card sidebar-music-card firefly-music" data-music-widget aria-label="音乐小组件">
+  <div class="ff-widget-backdrop" aria-hidden="true"><img data-widget-backdrop hidden alt="" referrerpolicy="no-referrer" decoding="async"/></div>
   <h2 class="ff-widget-title"><button type="button" data-widget-action="open" aria-controls="music-panel" aria-label="听点音乐，打开歌单与设置">听点音乐</button></h2>
   <div class="music-player-widget">
     <!-- Upstream top row: circular cover, title/lyric toggle, artist, time and volume. -->

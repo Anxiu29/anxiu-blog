@@ -186,7 +186,7 @@ export async function loadVerifiedPlaylist(
 	const timer = setTimeout(abort, 14000);
 	try {
 		const response = await fetcher(
-			`/api/music-playlist?${new URLSearchParams({ id, _: String(Date.now()) })}`,
+			`/api/music-playlist/?${new URLSearchParams({ id, _: String(Date.now()) })}`,
 			{
 				signal: controller.signal,
 				cache: "no-store",

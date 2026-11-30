@@ -61,7 +61,8 @@ export async function handlePlaylist(request, { fetcher = fetch } = {}) {
     url: transport('url'), cover, lrc: transport('lrc'),
    };
   });
-  const revision = createHash('sha256').update(JSON.stringify({ id, ids, tracks })).digest('hex');
+  // Content changes mean added, removed or reordered songs; CDN rotation is not a playlist edit.
+  const revision = createHash('sha256').update(JSON.stringify({ id, ids })).digest('hex');
   return json({
    source: 'netease-direct', playlistId: id, trackCount: tracks.length, tracks, revision,
    checkedAt: Date.now(),

@@ -33,6 +33,9 @@ assert.equal(first.tracks.length,3,'the truncated initial metadata cannot trunca
 assert.match(first.revision,/^[a-f0-9]{64}$/);
 response=await handlePlaylist(request(),{fetcher});const unchanged=await response.json();
 assert.equal(unchanged.revision,first.revision,'a new request is not a content update');
+for(const song of songs)song.album.picUrl=song.album.picUrl.replace('p2.music.126.net','p1.music.126.net');
+response=await handlePlaylist(request(),{fetcher});const rotatedCover=await response.json();
+assert.equal(rotatedCover.revision,first.revision,'CDN host rotation must not masquerade as changed playlist contents');
 ids=[1,3,2];updatedAt+=1000;
 response=await handlePlaylist(request(),{fetcher});const changed=await response.json();
 assert.notEqual(changed.revision,first.revision,'reordering the same songs changes the revision');
