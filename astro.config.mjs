@@ -235,7 +235,9 @@ export default defineConfig({
 	},
 	vite: {
 		plugins: [tailwindcss()],
+		preview: { proxy: { "/api/music-playlist": { target: "https://anxiu-blog.vercel.app", changeOrigin: true } } },
 		server: {
+			proxy: { "/api/music-playlist": { target: "https://anxiu-blog.vercel.app", changeOrigin: true } },
 			watch: {
 				ignored: ["**/package/**", "**/Firefly-docs/**"],
 			},

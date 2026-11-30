@@ -3,6 +3,7 @@ import {
 	isInlineLrc,
 	type LyricLine,
 	loadMetingPlaylist,
+	loadVerifiedPlaylist,
 	type MusicServer,
 	musicAudioSources,
 	officialMusicPage,
@@ -56,8 +57,9 @@ export function initializeJournalMusic() {
 	let curatedTracks = tracks;
 	let defaultRequest: AbortController | undefined;
 	let defaultSynced = false;
+	let defaultRevision = "";
 	let lastDefaultAttempt = 0;
-	let defaultSourceNote = "默认歌单 · 在线播放";
+	let defaultSourceNote = "默认歌单 · 尚未核验";
 	let sourceKind: "curated" | "online" = "curated";
 	let sourceView: "curated" | "online" = "curated";
 	let sourceRequest: AbortController | undefined;
@@ -696,7 +698,7 @@ export function initializeJournalMusic() {
 		const refresh = find<HTMLButtonElement>("[data-music-refresh]");
 		refresh.hidden = sourceKind !== "curated";
 		refresh.disabled = !!defaultRequest;
-		refresh.textContent = defaultRequest ? "更新中…" : "刷新歌单";
+		refresh.textContent = defaultRequest ? "核验中…" : "刷新歌单";
 		find("[data-music-source-note]").textContent =
 			sourceKind === "curated"
 				? defaultSourceNote
@@ -1090,31 +1092,41 @@ export function initializeJournalMusic() {
 		const request = new AbortController();
 		defaultRequest = request;
 		panel.dataset.defaultSync = "pending";
-		defaultSourceNote = "默认歌单 · 正在同步网易云…";
+		defaultSourceNote = "默认歌单 · 正在直接核验网易云…";
 		renderSourceView();
 		try {
 			const id = parsePlaylistInput(source, "netease");
-			let usingBackup = false;
-			const nextTracks = await loadMetingPlaylist(
-				{ server: "netease", id },
-				request.signal,
-				undefined,
-				() => {
-					usingBackup = true;
-				},
-			);
+			const verified = await loadVerifiedPlaylist(id, request.signal);
 			if (request.signal.aborted || defaultRequest !== request) return;
-			if (usingBackup && defaultSynced) {
-				panel.dataset.defaultSync = "retained";
-				defaultSourceNote = "默认歌单 · 主接口暂不可用，保留上次歌单";
-				return;
-			}
+			const initial = !defaultSynced;
+			const unchanged = defaultRevision === verified.revision;
+			defaultSynced = true;
+			panel.dataset.defaultSync = "verified";
+			panel.dataset.contentChange = initial
+				? "initial"
+				: unchanged
+					? "unchanged"
+					: "changed";
+			const checked = new Date(verified.checkedAt).toLocaleTimeString("zh-CN", {
+				hour12: false,
+			});
+			const sourceChanged =
+				verified.upstreamUpdatedAt > 0
+					? " · 网易云变更 " +
+						new Date(verified.upstreamUpdatedAt).toLocaleString("zh-CN", {
+							hour12: false,
+						})
+					: "";
+			const change = initial
+				? "已核验当前歌单"
+				: unchanged
+					? "内容未变化"
+					: "已同步内容变更";
+			defaultSourceNote = change + " · 检查 " + checked + sourceChanged;
+			if (unchanged) return;
+			defaultRevision = verified.revision;
+			const nextTracks = verified.tracks;
 			curatedTracks = nextTracks;
-			defaultSynced = !usingBackup;
-			panel.dataset.defaultSync = usingBackup ? "backup" : "synced";
-			defaultSourceNote = usingBackup
-				? "默认歌单 · 备用接口数据，更新可能有延迟"
-				: `默认歌单 · 上次更新 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
 			if (sourceKind === "curated") {
 				const current = tracks[index];
 				const keepCurrent =
@@ -1147,23 +1159,22 @@ export function initializeJournalMusic() {
 				renderPlayback();
 				if (!keepCurrent)
 					message(
-						usingBackup
-							? "已载入备用歌单，更新可能有延迟，可点击刷新重试。"
-							: "歌单已同步，点击播放开始听。",
+						initial
+							? "已核验歌单，点击播放开始听。"
+							: "歌单内容已同步更新，点击播放开始听。",
 					);
 				save();
 			}
 		} catch {
 			if (request.signal.aborted || defaultRequest !== request) return;
-			panel.dataset.defaultSync = "fallback";
+			panel.dataset.defaultSync = "unverified";
+			panel.dataset.contentChange = "unverified";
 			defaultSourceNote = defaultSynced
-				? "默认歌单 · 刷新失败，保留上次歌单"
-				: "默认歌单 · 同步暂不可用，使用备用列表";
+				? "本次未能核验网易云，保留上次已核验歌单"
+				: "尚未核验网易云，当前为内置列表，不代表最新内容";
 			if (sourceKind === "curated" && version === 0 && !intent)
 				message(
-					defaultSynced
-						? "暂时无法刷新，已保留上次更新的歌单。"
-						: "暂时无法同步歌单，可先播放备用列表。",
+					"本次未能核验最新歌单，当前列表不代表最新内容，可点击刷新重试。",
 				);
 		} finally {
 			if (defaultRequest === request) {

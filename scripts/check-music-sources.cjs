@@ -34,6 +34,17 @@ const lines = m.parseLrc('[ar:Artist]\n[00:02.50][00:04.005]Two\n[00:01]One\n[99
 assert.equal(lines.length,4); assert.equal(lines[0].time,1); assert.equal(lines[1].time,2.5); assert.equal(lines[2].time,4.005); assert.equal(lines[3].text,'<script>x</script>');
 assert.equal(m.activeLyricIndex(lines,0),-1);assert.equal(m.activeLyricIndex(lines,2.5),1);assert.equal(m.activeLyricIndex(lines,999),3);
 (async()=>{
+ assert.equal(typeof m.loadVerifiedPlaylist,'function','default playlist must be verified against the direct endpoint');
+ const verifiedPayload={source:'netease-direct',playlistId:'18638530828',trackCount:1,tracks:[{title:'Current song',url:'https://example.com/current.mp3'}],revision:'a'.repeat(64),checkedAt:1796011000000,upstreamUpdatedAt:1796010000000};
+ const verified=await m.loadVerifiedPlaylist('18638530828',new AbortController().signal,async(url,options)=>{
+  assert.equal(new URL(url,'https://blog.test').pathname,'/api/music-playlist');
+  assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');
+  return {ok:true,text:async()=>JSON.stringify(verifiedPayload)};
+ });
+ assert.equal(verified.revision,'a'.repeat(64));assert.equal(verified.tracks[0].title,'Current song');assert.equal(verified.upstreamUpdatedAt,1796010000000);
+ for(const bad of [{...verifiedPayload,source:'cached-meting'},{...verifiedPayload,trackCount:2},{...verifiedPayload,revision:undefined},{...verifiedPayload,checkedAt:undefined}])await assert.rejects(m.loadVerifiedPlaylist('18638530828',new AbortController().signal,async()=>({ok:true,text:async()=>JSON.stringify(bad)})));
+ await assert.rejects(m.loadVerifiedPlaylist('18638530828',new AbortController().signal,async()=>({ok:false,text:async()=>'{}'})));
+ console.log('PASS verified client: reads direct no-store endpoint, validates full count/revision/timestamps and rejects unverified or incomplete responses.');
  // A quick cached backup must not beat the fresher primary playlist.
  {
   let resolvePrimary, finished=false;

@@ -166,6 +166,64 @@ export function musicAudioSources(value: string): string[] {
 	return sources;
 }
 
+export type VerifiedPlaylist = {
+	tracks: MusicTrack[];
+	revision: string;
+	checkedAt: number;
+	upstreamUpdatedAt: number;
+};
+
+/** Default playlist order is verified from NetEase, independently of audio providers. */
+export async function loadVerifiedPlaylist(
+	id: string,
+	signal: AbortSignal,
+	fetcher: typeof fetch = fetch,
+): Promise<VerifiedPlaylist> {
+	signal.throwIfAborted();
+	const controller = new AbortController();
+	const abort = () => controller.abort();
+	signal.addEventListener("abort", abort, { once: true });
+	const timer = setTimeout(abort, 14000);
+	try {
+		const response = await fetcher(
+			`/api/music-playlist?${new URLSearchParams({ id, _: String(Date.now()) })}`,
+			{
+				signal: controller.signal,
+				cache: "no-store",
+				credentials: "omit",
+			},
+		);
+		if (!response.ok) throw Error("无法直接核验网易云歌单。");
+		const text = await response.text();
+		if (text.length > 2000000) throw Error("歌单响应过大。");
+		const data = JSON.parse(text);
+		const tracks = normalizeMetingTracks(data.tracks);
+		if (
+			data.source !== "netease-direct" ||
+			data.playlistId !== id ||
+			!tracks.length ||
+			tracks.length !== data.trackCount ||
+			!/^[a-f0-9]{64}$/.test(data.revision || "") ||
+			!Number.isFinite(data.checkedAt) ||
+			data.checkedAt <= 0 ||
+			!Number.isFinite(data.upstreamUpdatedAt) ||
+			data.upstreamUpdatedAt < 0
+		)
+			throw Error("核验结果不完整，未作为最新歌单使用。");
+		signal.throwIfAborted();
+		return {
+			tracks,
+			revision: data.revision,
+			checkedAt: data.checkedAt,
+			upstreamUpdatedAt: data.upstreamUpdatedAt,
+		};
+	} finally {
+		clearTimeout(timer);
+		signal.removeEventListener("abort", abort);
+		controller.abort();
+	}
+}
+
 export async function loadMetingPlaylist(
 	source: { server: MusicServer; id: string },
 	signal: AbortSignal,

@@ -750,11 +750,22 @@ const settle = async () => {
  const flush = async () => { for(let i=0;i<60;i++) await Promise.resolve(); };
  const remote = [{title:'New song',author:'Singer',url:'https://example.com/new.mp3'}];
  const response = (songs) => ({ok:true,text:async()=>JSON.stringify(songs)});
- const syncedSetup = (fetcher, saved, songs) => setup(saved,false,false,songs,false,undefined,{fetch:fetcher});
+ const wrap = (fetcher) => async(url,options) => {
+  const result=await fetcher(url,options);
+  if(!String(url).startsWith('/api/music-playlist') || !result.ok)return result;
+  const data=JSON.parse(await result.text());
+  if(!Array.isArray(data))return {ok:true,text:async()=>JSON.stringify(data)};
+  const revision=require('node:crypto').createHash('sha256').update(JSON.stringify(data)).digest('hex');
+  return {ok:true,text:async()=>JSON.stringify({source:'netease-direct',playlistId:'18638530828',trackCount:data.length,tracks:data,revision,checkedAt:Date.now(),upstreamUpdatedAt:1796010000000})};
+ };
+ const syncedSetup = (fetcher,saved,songs) => {
+  const instance=setup(saved,false,false,songs,false,undefined,{fetch:wrap(fetcher)});
+  return {...instance,setFetch:next=>instance.setFetch(wrap(next))};
+ };
  {
   let calls=0;
-  const s=syncedSetup(async(url)=>{calls++;assert.equal(new URL(url).searchParams.get('id'),'18638530828');return response(remote);});
-  assert.equal(calls,2,'both default playlist endpoints are requested without opening settings');
+  const s=syncedSetup(async(url)=>{calls++;assert.equal(new URL(url,'https://blog.test').searchParams.get('id'),'18638530828');return response(remote);});
+  assert.equal(calls,1,'direct playlist verification starts without opening settings');
   assert.match(s.get('[data-music-status]').textContent,/点击播放/,'a playable fallback must not be described as perpetually loading');
   await flush();
   assert.equal(s.get('[data-music-title]').textContent,'New song');
@@ -763,9 +774,15 @@ const settle = async () => {
   assert.equal(s.get('[data-music-queue-panel]').open,false,'background sync does not open controls');
   assert.equal(s.audio.playCalls,0,'sync never starts playback');
   assert.equal(s.audio.src,'');
-  assert.equal(s.panel.dataset.defaultSync,'synced');
-  assert.match(s.get('[data-music-status]').textContent,/已同步/,'successful synchronization leaves a ready state');
-  s.init();s.changePage(true);s.changePage(false);await flush();assert.equal(calls,2,'persistent navigation does not duplicate sync');
+  assert.equal(s.panel.dataset.defaultSync,'verified');
+  assert.match(s.get('[data-music-status]').textContent,/已核验/,'successful synchronization leaves a verified ready state');
+  const originalRow=s.get('.music-track-list').items[0];
+  s.get('[data-music-refresh]').emit('click');await flush();
+  assert.equal(s.panel.dataset.contentChange,'unchanged');
+  assert.match(s.get('[data-music-source-note]').textContent,/未变化/,'a successful check cannot masquerade as a content change');
+  assert.equal(s.get('.music-track-list').items[0],originalRow,'unchanged checks preserve queue DOM and keyboard focus');
+  const callsAfterRefresh=calls;
+  s.init();s.changePage(true);s.changePage(false);await flush();assert.equal(calls,callsAfterRefresh,'persistent navigation does not duplicate sync');
   s.setFetch(async()=>response([{title:'Personal',url:'https://example.com/personal.mp3'}]));
   s.get('#music-playlist-input').value='123';s.get('#music-online-form').emit('submit');await flush();
   assert.equal(s.get('[data-music-title]').textContent,'Personal');
@@ -799,26 +816,20 @@ const settle = async () => {
  console.log('PASS live playlist updates: manual refresh, periodic refresh and focus adopt changed data, navigation stays single-bound, and playback remains continuous.');
  {
   const s=syncedSetup(async()=>response([{title:'Fresh verified queue',url:'https://example.com/fresh.mp3'}]));await flush();
-  s.setFetch(async(url)=>{if(new URL(url).hostname==='api.i-meto.com')throw Error('primary failed');return response([{title:'Old backup',url:'https://example.com/old.mp3'}]);});
-  s.get('[data-music-refresh]').emit('click');await flush();
-  assert.equal(s.get('[data-music-title]').textContent,'Fresh verified queue','a failed refresh cannot roll a previously updated queue back to older backup data');
-  assert.equal(s.panel.dataset.defaultSync,'retained');assert.match(s.get('[data-music-source-note]').textContent,/保留/);
+  s.setFetch(async()=>({ok:false,text:async()=>'{}'}));s.get('[data-music-refresh]').emit('click');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Fresh verified queue','a verification failure retains the last verified queue');
+  assert.equal(s.panel.dataset.defaultSync,'unverified');assert.match(s.get('[data-music-source-note]').textContent,/未能核验|无法核验/);
  }
- {
-  const s=syncedSetup(async(url)=>{if(new URL(url).hostname==='api.i-meto.com')throw Error('primary failed');return response([{title:'Backup',url:'https://example.com/backup.mp3'}]);});await flush();
-  assert.equal(s.get('[data-music-title]').textContent,'Backup');assert.equal(s.panel.dataset.defaultSync,'backup');
-  assert.match(s.get('[data-music-source-note]').textContent,/延迟/,'backup data must not claim to be freshly synchronized from NetEase');
- }
- console.log('PASS stale backup protection: unavailable primary keeps a previously updated queue; first-visit backup is visibly marked as possibly delayed.');
+ console.log('PASS honest verification: unavailable direct endpoint retains the last queue and never labels cached data as freshly verified.');
  {
   const s=syncedSetup(async()=>({ok:true,text:async()=>'[]'}));await flush();
-  assert.equal(s.panel.dataset.defaultSync,'fallback');
-  assert.match(s.get('[data-music-status]').textContent,/备用/,'failed synchronization explains the available fallback');
+  assert.equal(s.panel.dataset.defaultSync,'unverified');
+  assert.match(s.get('[data-music-source-note]').textContent,/未核验|未能核验/,'failed verification cannot claim freshness');
   assert.equal(s.get('[data-music-title]').textContent,'A');assert.equal(s.get('[data-music-count]').textContent,'2 首');
   s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.paused,false,'fallback remains playable');
   s.get('[data-music-toggle]').emit('click');
   s.setFetch(async()=>response(remote));s.get('[data-music-curated]').emit('click');await flush();
-  assert.equal(s.panel.dataset.defaultSync,'synced','selecting default retries a failed sync');
+  assert.equal(s.panel.dataset.defaultSync,'verified','selecting default retries a failed sync');
  }
  console.log('PASS default sync fallback: unusable responses keep a playable backup and allow retry.');
  const songA={title:'A',artist:'Singer A',url:'https://api.i-meto.com/meting/api?server=netease&type=url&id=123&auth=old',lrc:'[00:00]A line\n[00:03]Next A'};
@@ -868,7 +879,7 @@ const settle = async () => {
   assert.equal(s.get('[data-music-title]').textContent,'Personal','late default response cannot replace manual source');
   assert.equal(s.audio.paused,false);assert.equal(s.audio.playCalls,calls);
   s.get('[data-music-curated]').emit('click');await flush();
-  assert.equal(s.panel.dataset.defaultSync,'synced','returning to default restarts a cancelled sync');
+  assert.equal(s.panel.dataset.defaultSync,'verified','returning to default restarts a cancelled sync');
  }
  console.log('PASS sync races: manual source wins over stale automatic response and default can sync on return.');
  {
