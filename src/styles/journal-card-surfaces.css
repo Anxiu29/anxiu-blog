@@ -1,0 +1,79 @@
+/* Preserve the blog's blue palette and compact layout: variance 6, motion 3, density 4.
+   Decorations are bounded CSS background layers, so they cannot intercept controls. */
+.hyde-shell .site-main :is(
+  .j-card, .sidebar-card, .featured-work-card, :where(.home-reading-links > a),
+  .journal-category-bar, .page-intro, .tool-card, .tool-path, .portfolio-card,
+  .series-card, .series-reading, .update-entry, .bookmark-filter, .bookmark-card,
+  .site-link-info, :where(.topic-list > a), .subscription-panel, :where(.about-aside > section),
+  .todo-page-main, .music-page-guide, .article-author, .article-share-card,
+  .article-attribution, :where(.article-toc > nav), .reading-guide, .reading-resume
+):where(:not(.firefly-music)),
+.hyde-shell .site-main :is(.recent-posts, .archive-content) > .post-list > .post-row,
+.hyde-shell .site-footer {
+  --surface-tint: color-mix(in srgb, var(--accent) 12%, transparent);
+  --surface-rule: color-mix(in srgb, var(--accent) 7%, transparent);
+  --surface-pattern: none;
+  --surface-position: right top;
+  background-color: var(--panel);
+  background-image: var(--surface-pattern),
+    radial-gradient(ellipse at 100% 0%, var(--surface-tint), transparent 72%),
+    linear-gradient(150deg, var(--panel), var(--surface-end, color-mix(in srgb, var(--accent) 3%, var(--panel))));
+  background-size: 180px 150px, 100% 100%, 100% 100%;
+  background-position: var(--surface-position), 0 0, 0 0;
+  background-repeat: no-repeat;
+}
+
+/* Sidebar accents: record-like curves, notebook rules and a light grid. */
+.hyde-shell .site-main :is(.j-card, .sidebar-card):where(:not(.firefly-music)) {
+  --surface-pattern: repeating-radial-gradient(circle at 100% 0%,
+    transparent 0 35px, var(--surface-rule) 35px 36px, transparent 36px 57px);
+}
+.hyde-shell .site-main :is(.welcome-card, .j-updates, .site-note, .sidebar-subscribe) {
+  --surface-pattern: repeating-linear-gradient(0deg,
+    transparent 0 21px, var(--surface-rule) 21px 22px);
+  background-size: 82px 112px, 100% 100%, 100% 100%;
+}
+.hyde-shell .site-main :is(.category-card, .sidebar-tools, .reading-calendar, .sidebar-topics, .tool-path) {
+  --surface-pattern: repeating-linear-gradient(90deg, transparent 0 23px, var(--surface-rule) 23px 24px),
+    repeating-linear-gradient(0deg, transparent 0 23px, var(--surface-rule) 23px 24px);
+  /* Both grid directions share a bounded corner, followed by the wash layers. */
+  background-image: var(--surface-pattern),
+    radial-gradient(ellipse at 100% 0%, var(--surface-tint), transparent 72%),
+    linear-gradient(150deg, var(--panel), var(--surface-end, color-mix(in srgb, var(--accent) 3%, var(--panel))));
+  background-size: 100px 100px, 100px 100px, 100% 100%, 100% 100%;
+  background-position: right top, right top, 0 0, 0 0;
+}
+.hyde-shell .site-main :is(.author-card, .profile-card) {
+  --surface-position: right bottom;
+  --surface-pattern: repeating-radial-gradient(circle at 100% 100%,
+    transparent 0 35px, var(--surface-rule) 35px 36px, transparent 36px 57px);
+}
+.hyde-shell .site-main :is(.tag-card, .site-stats-card, .sidebar-todo) {
+  --surface-pattern: repeating-linear-gradient(135deg,
+    transparent 0 27px, var(--surface-rule) 27px 28px);
+  background-size: 115px 120px, 100% 100%, 100% 100%;
+}
+
+/* Keep photographs intact and long reading surfaces quiet. */
+.hyde-shell .site-main :is(.featured-work-card, .portfolio-card, .article-toc > nav,
+  .article-author, .article-attribution),
+.hyde-shell .site-main :is(.recent-posts, .archive-content) > .post-list > .post-row {
+  --surface-tint: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.hyde-shell .site-main .article-column {
+  background-image: radial-gradient(ellipse 380px 220px at 100% 0%,
+    color-mix(in srgb, var(--accent) 5%, transparent), transparent);
+}
+.hyde-shell .site-footer {
+  --surface-tint: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* High-contrast preferences retain the normal solid panel and focus treatment. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .hyde-shell .site-main *, .hyde-shell .site-footer {
+    --surface-tint: transparent !important;
+    --surface-rule: transparent !important;
+    --surface-end: var(--panel) !important;
+  }
+  .hyde-shell .site-main .article-column { background-image: none; }
+}
