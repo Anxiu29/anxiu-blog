@@ -123,12 +123,6 @@ export async function GET({
 		avatarBase64 = `data:${avatarMime};base64,${avatarBuffer.toString("base64")}`;
 	}
 
-	let iconPath = "./public/favicon/site-clover-192.png";
-	if (siteConfig.favicon.length > 0) {
-		iconPath = `./public${siteConfig.favicon[0].src}`;
-	}
-	const iconBuffer = fs.readFileSync(iconPath);
-	const iconBase64 = `data:image/png;base64,${iconBuffer.toString("base64")}`;
 
 	const hue = siteConfig.themeColor.hue;
 	const primaryColor = `hsl(${hue}, 90%, 65%)`;
@@ -172,7 +166,7 @@ export async function GET({
 							{
 								type: "img",
 								props: {
-									src: iconBase64,
+									src: avatarBase64,
 									width: 48,
 									height: 48,
 									style: { borderRadius: "10px" },

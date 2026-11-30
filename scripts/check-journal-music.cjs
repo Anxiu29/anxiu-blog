@@ -107,12 +107,13 @@ class Audio extends Element {
 		if (changed) this.emit("pause");
 	}
 }
-function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = false, customPlay) {
+function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = false, customPlay, syncOptions) {
 	const nodes = {};
 	const get = (key) => (nodes[key] ??= new Element());
 	const audio = (nodes["#journal-audio"] = new Audio());
 	if (customPlay) audio.customPlay = customPlay;
 	get("#music-config").dataset.autoPlay = String(autoPlay);
+	if (syncOptions) get("#music-config").dataset.defaultPlaylist = "https://music.163.com/playlist?id=18638530828";
 	const panel = get("#music-panel");
 	if (page) panel.dataset.mode = "page";
 	get("#music-config").dataset.tracks = JSON.stringify(trackOverrides || [
@@ -136,7 +137,7 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 		require: () => helperContext.exports,
 		AbortController,
 		URL,
-		fetch: async () => { throw Error("No unexpected external request"); },
+		fetch: syncOptions?.fetch || (async () => { throw Error("No unexpected external request"); }),
 		exports: {},
 		document: { body: { dataset: { musicPage: String(page) } }, createElement: (tag) => new Element(tag), querySelector: get, querySelectorAll: () => rows },
 		navigator: {},
@@ -735,3 +736,92 @@ const settle = async () => {
  s.init();assert.equal(stage.handlers.click.length,1,'pet click binding is idempotent');
  console.log('PASS explicit pet activation: no startup or arbitrary gesture playback; click, Enter/Space, drag suppression and single binding.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+(async () => {
+ const flush = async () => { for(let i=0;i<60;i++) await Promise.resolve(); };
+ const remote = [{title:'New song',author:'Singer',url:'https://example.com/new.mp3'}];
+ const response = (songs) => ({ok:true,text:async()=>JSON.stringify(songs)});
+ const syncedSetup = (fetcher, saved, songs) => setup(saved,false,false,songs,false,undefined,{fetch:fetcher});
+ {
+  let calls=0;
+  const s=syncedSetup(async(url)=>{calls++;assert.equal(new URL(url).searchParams.get('id'),'18638530828');return response(remote);});
+  assert.equal(calls,1,'default playlist is requested without opening settings');
+  await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'New song');
+  assert.equal(s.get('[data-music-count]').textContent,'1 首');
+  assert.equal(s.get('[data-music-curated]').getAttribute('aria-pressed'),'true');
+  assert.equal(s.get('[data-music-queue-panel]').open,false,'background sync does not open controls');
+  assert.equal(s.audio.playCalls,0,'sync never starts playback');
+  assert.equal(s.audio.src,'');
+  assert.equal(s.panel.dataset.defaultSync,'synced');
+  s.init();s.changePage(true);s.changePage(false);await flush();assert.equal(calls,1,'persistent navigation does not duplicate sync');
+  s.setFetch(async()=>response([{title:'Personal',url:'https://example.com/personal.mp3'}]));
+  s.get('#music-playlist-input').value='123';s.get('#music-online-form').emit('submit');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Personal');
+  s.get('[data-music-curated]').emit('click');await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'New song','returning to default uses latest synchronized list');
+ }
+ console.log('PASS default sync: automatic load, latest default queue, no autoplay/open drawer and no duplicate navigation requests.');
+ {
+  const s=syncedSetup(async()=>({ok:true,text:async()=>'[]'}));await flush();
+  assert.equal(s.panel.dataset.defaultSync,'fallback');
+  assert.equal(s.get('[data-music-title]').textContent,'A');assert.equal(s.get('[data-music-count]').textContent,'2 首');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.paused,false,'fallback remains playable');
+  s.get('[data-music-toggle]').emit('click');
+  s.setFetch(async()=>response(remote));s.get('[data-music-curated]').emit('click');await flush();
+  assert.equal(s.panel.dataset.defaultSync,'synced','selecting default retries a failed sync');
+ }
+ console.log('PASS default sync fallback: unusable responses keep a playable backup and allow retry.');
+ const songA={title:'A',artist:'Singer A',url:'https://api.i-meto.com/meting/api?server=netease&type=url&id=123&auth=old',lrc:'[00:00]A line\n[00:03]Next A'};
+ const songB={title:'B',artist:'Singer B',url:'https://api.i-meto.com/meting/api?server=netease&type=url&id=456'};
+ const reordered=[songB,{...songA,url:songA.url.replace('auth=old','auth=new')}];
+ {
+  let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r),undefined,[songA,songB]);
+  s.get('[data-music-toggle]').emit('click');await flush();s.audio.currentTime=37;
+  const src=s.audio.src,calls=s.audio.playCalls;
+  s.get('#music-track-search').value='A';s.get('#music-track-search').emit('input');
+  resolve(response(reordered));await flush();
+  assert.equal(s.audio.src,src,'auth refresh must not replace active audio');assert.equal(s.audio.currentTime,37);assert.equal(s.audio.paused,false);assert.equal(s.audio.playCalls,calls);
+  assert.equal(s.get('[data-music-title]').textContent,'A');assert.equal(s.saved().index,1,'selection follows song ID after reorder');
+  assert.equal(s.get('#music-track-search').value,'A','background refresh retains queue search');
+  assert.equal(s.get('[data-music-lyric-preview]').textContent,'Next A');
+  s.get('[data-music-next]').emit('click');await flush();assert.equal(s.get('[data-music-title]').textContent,'B');
+ }
+ {
+  let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r),undefined,[songA,songB]);
+  s.get('[data-music-toggle]').emit('click');await flush();s.audio.currentTime=18;
+  resolve(response(remote));await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'A','removed active song finishes without interruption');assert.equal(s.audio.currentTime,18);assert.equal(s.audio.paused,false);
+  assert.equal(s.get('[data-music-count]').textContent,'2 首');
+  s.get('[data-music-next]').emit('click');await flush();assert.equal(s.get('[data-music-title]').textContent,'New song');
+ }
+ {
+  const s=syncedSetup(async()=>response(reordered),{index:0,time:53,url:songA.url},[songA,songB]);await flush();
+  assert.equal(s.audio.playCalls,0);assert.equal(s.get('[data-music-title]').textContent,'A');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,53,'sync preserves stored progress');
+ }
+ console.log('PASS uninterrupted default sync: song IDs survive reordering/token changes, active removed songs finish and saved progress/search/lyrics remain intact.');
+ {
+  let resolve;const s=syncedSetup(()=>new Promise(r=>resolve=r));
+  s.setFetch(async()=>response([{title:'Personal',url:'https://example.com/personal.mp3'}]));
+  s.get('#music-playlist-input').value='123';s.get('#music-online-form').emit('submit');await flush();
+  s.get('[data-music-toggle]').emit('click');await flush();const calls=s.audio.playCalls;
+  resolve(response(remote));await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'Personal','late default response cannot replace manual source');
+  assert.equal(s.audio.paused,false);assert.equal(s.audio.playCalls,calls);
+  s.get('[data-music-curated]').emit('click');await flush();
+  assert.equal(s.panel.dataset.defaultSync,'synced','returning to default restarts a cancelled sync');
+ }
+ console.log('PASS sync races: manual source wins over stale automatic response and default can sync on return.');
+ {
+  const s=syncedSetup(async()=>response(reordered),{index:0,time:53,url:songB.url},[songA,songB]);await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'B','refresh restores by song identity after previous sync saved a reordered index');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,53);
+ }
+ {
+  const s=syncedSetup(async()=>response(remote),{index:0,time:29,url:'https://example.com/new.mp3'},[songA,songB]);await flush();
+  assert.equal(s.get('[data-music-title]').textContent,'New song');
+  s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,29,'new songs absent from backup regain progress once sync resolves');
+ }
+ console.log('PASS sync resume: refresh restores the saved song and position across reordered or newly added default songs.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

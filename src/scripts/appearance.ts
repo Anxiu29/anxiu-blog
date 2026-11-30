@@ -167,7 +167,7 @@ export function initializeAppearance() {
 			player.sync(
 				settings.mode === "video" && !!videoSource(),
 				settings.videoPaused,
-				false,
+				settings.videoAutoplay,
 				videoSource(),
 			);
 		for (const section of dialog!.querySelectorAll<HTMLElement>(
@@ -425,6 +425,7 @@ export function initializeAppearance() {
 		settings.mode = "video";
 		settings.video = "luo-xiaohei";
 		settings.videoPaused = false;
+		settings.videoAutoplay = true;
 		persist();
 		render();
 		player.sync(true, false, true, movie.src);
@@ -434,6 +435,7 @@ export function initializeAppearance() {
 	playback.addEventListener("click", () => {
 		if (busy || settings.mode !== "video") return;
 		settings.videoPaused = !effectivePaused;
+		settings.videoAutoplay = !settings.videoPaused;
 		persist();
 		player.sync(true, settings.videoPaused, true, videoSource());
 	});
@@ -442,6 +444,7 @@ export function initializeAppearance() {
 		settings.mode = "video";
 		settings.video = "local";
 		settings.videoPaused = false;
+		settings.videoAutoplay = true;
 		persist();
 		render();
 		player.sync(true, false, true, localUrl);
@@ -484,6 +487,7 @@ export function initializeAppearance() {
 			settings.mode = "video";
 			settings.video = "local";
 			settings.videoPaused = false;
+			settings.videoAutoplay = true;
 			applied = true;
 			render();
 			persist();

@@ -35,6 +35,6 @@ Anxiu 是一个键鼠网页配置项目。为了方便展示和试用，项目�
 
 ## 相关工具
 
-如果你更关心设备通信，可以试试 [WebHID 调试工具](/tools/hid/)，或阅读 [使用说明](/posts/webhid-tool-guide/)。
+如果你更关心设备通信，可以试试 [HID 指令调试工具](/tools/hid/)，或阅读 [使用说明](/posts/webhid-tool-guide/)。
 
 开发中用到的辅助工具也整理到了博客：[抓包与快照记录](/posts/webhid-workbench/)用于观察通信，[键位对齐工具](/posts/rk-key-align/)用于调整背景图上的按键区域。

@@ -85,3 +85,19 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'src/script
 assert.equal(settingsModule.exports.DEFAULT_BACKGROUND.mode,'image','first visit must use a static image');
 assert.equal(settingsModule.exports.readBackground({getItem:()=>JSON.stringify({version:1,mode:'video',video:'luo-xiaohei'})}).mode,'video','saved Luo wallpaper remains selected');
 console.log('PASS static default and retained Luo video preferences');
+
+const savedPlayback = settingsModule.exports.readBackground({getItem:()=>JSON.stringify({version:1,mode:'video',video:'luo-xiaohei',videoAutoplay:true,videoPaused:false})});
+assert.equal(savedPlayback.videoAutoplay,true,'explicit wallpaper playback must survive page reloads');
+assert.equal(settingsModule.exports.normalizeBackground({version:1,mode:'video',videoAutoplay:'true'}).videoAutoplay,false,'only a boolean can enable the playback override');
+assert.equal(settingsModule.exports.DEFAULT_BACKGROUND.videoAutoplay,false,'first visits still follow system motion preferences');
+const restoredPlayback = setup({reduce:true});
+restoredPlayback.player.sync(true,savedPlayback.videoPaused,savedPlayback.videoAutoplay);
+assert.equal(restoredPlayback.video.playCalls,1,'restored explicit playback can start with reduced motion');
+restoredPlayback.player.sync(true,true,false);
+assert.equal(restoredPlayback.video.paused,true,'manual pause always wins over remembered playback');
+console.log('PASS explicit playback preference persists and manual pause remains effective');
+
+assert.equal(settingsModule.exports.normalizeBackground({version:1,mode:'video',video:'luo-xiaohei',videoPaused:false}).videoAutoplay,true,'existing selected and unpaused video retains its playback intent');
+assert.equal(settingsModule.exports.normalizeBackground({version:1,mode:'video',video:'luo-xiaohei',videoPaused:true}).videoAutoplay,false,'existing manually paused wallpaper stays paused');
+assert.equal(settingsModule.exports.normalizeBackground({version:1,mode:'video',video:'luo-xiaohei',videoAutoplay:false}).videoAutoplay,false,'an explicit opt-out is preserved');
+console.log('PASS existing video selections migrate without overriding manual pause');

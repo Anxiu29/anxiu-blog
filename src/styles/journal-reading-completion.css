@@ -27,3 +27,17 @@
 @media (max-width: 600px) {
 	.hyde-shell .reading-exit { bottom: max(88px, calc(env(safe-area-inset-bottom) + 74px)); }
 }
+
+.hyde-shell .article-toc nav { overscroll-behavior: contain; scrollbar-width: thin; }
+.hyde-shell .article-toc [data-toc-link][aria-current] { font-weight: 600; border-left: 3px solid var(--accent); }
+
+/* Detailed interface captures need the full reading-column width. */
+.hyde-shell .article-project-cover.full-size-cover img { display: block; width: 100%; max-width: 100%; height: auto; max-height: none; }
+
+.hyde-shell .article-share-card .article-share-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 640px; margin: 18px auto 0; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); text-align: left; }
+.hyde-shell .article-share-panel label { color: var(--ink); font-size: 13px; font-weight: 600; }
+.hyde-shell .article-share-panel input { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; }
+.hyde-shell .article-share-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.hyde-shell .article-share-actions [data-share-dismiss] { display: inline-flex; margin: 0; }
+.hyde-shell .article-share-actions .j-button { min-height: 42px; font-size: 13px; padding: 9px 13px; }
+@media(max-width: 600px) { .hyde-shell .article-share-card .article-share-panel { padding: 14px; } }

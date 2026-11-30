@@ -1,3 +1,4 @@
+import { profileConfig } from "./profileConfig";
 import type { SiteConfig } from "@/types/siteConfig";
 import { resolveSiteOrigin } from "../utils/site-origin";
 
@@ -69,8 +70,8 @@ export const siteConfig: SiteConfig = {
 		// 4. 网络图片: { type: "url", value: "https://example.com/logo.png", alt: "Logo" }
 		logo: {
 			type: "image",
-			value: "/branding/site-clover.svg",
-			alt: "安秀的四叶草标志",
+			value: profileConfig.avatar || "",
+			alt: "安秀的头像",
 		},
 		// 导航栏标题
 		title: "安秀",

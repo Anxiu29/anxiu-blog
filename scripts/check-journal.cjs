@@ -3,7 +3,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const built = process.argv.includes('--built');
 const checks = [
- 'check-deployment.cjs', 'check-daily-quote.cjs', 'check-background-video.cjs', 'check-background-photos.cjs', 'check-post-view.cjs', 'check-navigation-layers.cjs',
+ 'check-deployment.cjs', 'check-daily-quote.cjs', 'check-background-video.cjs', 'check-background-photos.cjs', 'check-post-view.cjs', 'check-hid-appearance.cjs', 'check-navigation-layers.cjs',
  'check-journal-reading.cjs', 'check-reading-resume.cjs', 'check-journal-media.cjs',
  'check-journal-discovery.cjs', 'check-authoring.mjs',
  'check-authoring-interactions.mjs', 'check-new-post.mjs',

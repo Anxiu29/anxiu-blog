@@ -1,4 +1,5 @@
 ---
+import { profileConfig } from "@/config/profileConfig";
 import {
 	getCategoryList,
 	getSortedPosts,
@@ -18,7 +19,7 @@ const tags = [...allTags].sort(
 <aside class="journal-left" aria-label="博主与分类">
  <section class="j-card author-card">
   <div class="author-cover"><img src="/images/backgrounds/full-moon-thumb.webp" width="480" height="270" alt="" loading="lazy"/></div>
-  <a class="author-avatar" href="/about/" aria-label="关于安秀"><img src="/branding/avatar-photo.jpg" width="128" height="128" alt="" decoding="async"/></a>
+  <a class="author-avatar" href="/about/" aria-label="关于安秀"><img src={profileConfig.avatar} width="128" height="128" alt="" decoding="async"/></a>
   <h2>安秀</h2><p>前端开发、设备联调，<br/>还有一些自己做的小工具。</p>
   <nav class="author-social" aria-label="博主社交链接"><a href="https://github.com/Anxiu29" target="_blank" rel="noopener noreferrer" aria-label="安秀的 GitHub"><Icon name="github"/></a><a href="/rss/" aria-label="RSS 订阅"><Icon name="rss"/></a><a href="/posts/site-notebook/" aria-label="小站建设清单"><Icon name="todo"/></a></nav>
   <div class="author-counts"><a href="/archive/"><strong>{posts.length}</strong><span>文章</span></a><a href="/categories/"><strong>{categories.length}</strong><span>分类</span></a><a href="/tags/"><strong>{allTags.length}</strong><span>标签</span></a></div>
@@ -27,7 +28,7 @@ const tags = [...allTags].sort(
  <FireflyMusicWidget/>
  <section class="j-card"><h2><Icon name="folder"/>文章分类</h2><nav class="j-category-list" aria-label="侧栏文章分类">{categories.slice(0,6).map(c=><a href={`/archive/?category=${encodeURIComponent(c.name)}`}><span>{c.name}</span><small>{c.count}</small></a>)}</nav>{categories.length>6&&<details class="discovery-overflow"><summary>展开其余 {categories.length-6} 个分类</summary><nav class="j-category-list" aria-label="更多侧栏分类">{categories.slice(6).map(c=><a href={`/archive/?category=${encodeURIComponent(c.name)}`}><span>{c.name}</span><small>{c.count}</small></a>)}</nav></details>}</section>
  <section class="j-card"><h2><Icon name="tag"/>常用话题</h2><nav class="j-tags discovery-tags" aria-label="侧栏文章标签">{tags.slice(0,8).map(t=><a href={`/archive/?tag=${encodeURIComponent(t.name)}`}><span>{t.name}</span><small aria-label={`${t.count} 篇文章`}>{t.count}</small></a>)}</nav>{tags.length>8&&<details class="discovery-overflow"><summary>展开其余 {tags.length-8} 个标签</summary><nav class="j-tags discovery-tags" aria-label="更多侧栏标签">{tags.slice(8).map(t=><a href={`/archive/?tag=${encodeURIComponent(t.name)}`}><span>{t.name}</span><small aria-label={`${t.count} 篇文章`}>{t.count}</small></a>)}</nav></details>}<a class="j-more-link" href="/tags/">查看全部标签</a></section>
- <section class="j-card sidebar-tools"><h2><Icon name="keyboard"/>动手试试</h2><a href="/tools/hid/">WebHID 调试工具</a><a href="/tools/key-align/">RK 键位对齐</a><a href="/projects/">查看个人作品</a></section>
+ <section class="j-card sidebar-tools"><h2><Icon name="keyboard"/>动手试试</h2><a href="/tools/hid/">HID 指令调试工具</a><a href="/tools/key-align/">RK 键位对齐</a><a href="/projects/">查看个人作品</a></section>
 </aside>
 
 

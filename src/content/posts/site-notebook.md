@@ -28,7 +28,7 @@ comment: false
 
 ## 已经可以使用的工具
 
-- [x] [WebHID 调试工具](/tools/hid/)：按协议手动发送指令并观察回包。
+- [x] [HID 指令调试工具](/tools/hid/)：按协议手动发送指令并观察回包。
 - [x] [WebHID 抓包脚本](/tools/webhid-workbench/)：把页面操作与报文对应起来。
 - [x] [RK 键位对齐](/tools/key-align/)：在背景图上调整按键区域。
 - [x] [音乐播放器](/music/)：支持独立音乐页、暂停、切歌和播放进度记忆。

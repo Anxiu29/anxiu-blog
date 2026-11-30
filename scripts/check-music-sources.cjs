@@ -35,7 +35,7 @@ assert.equal(lines.length,4); assert.equal(lines[0].time,1); assert.equal(lines[
 assert.equal(m.activeLyricIndex(lines,0),-1);assert.equal(m.activeLyricIndex(lines,2.5),1);assert.equal(m.activeLyricIndex(lines,999),3);
 (async()=>{
  let calls=0;
- const tracks = await m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal, async (_url, opts)=>{calls++;assert.equal(opts.credentials,'omit');return {ok:true,text:async()=>calls===1?'<html>broken</html>':JSON.stringify([{title:'Working',url:'https://example.com/good.mp3'}])};});
+ const tracks = await m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal, async (_url, opts)=>{calls++;assert.equal(opts.credentials,'omit');assert.equal(opts.cache,'no-store','playlist refresh bypasses browser cache');return {ok:true,text:async()=>calls===1?'<html>broken</html>':JSON.stringify([{title:'Working',url:'https://example.com/good.mp3'}])};});
  assert.equal(calls,2);assert.equal(tracks[0].title,'Working');
  await assert.rejects(m.loadMetingPlaylist({server:'netease',id:'123'},new AbortController().signal,async()=>({ok:true,text:async()=>'[]'})));
  const aborted=new AbortController();aborted.abort();calls=0;

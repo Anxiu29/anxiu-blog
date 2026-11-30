@@ -9,7 +9,7 @@ function setup(saved='compact',blocked=false) {
  const values=new Map([['anxiu-post-view-v1',saved],['anxiu-todo-v1','keep-private-tasks']]);
  const storage={getItem(k){if(blocked)throw Error('denied');return values.get(k)||null;},setItem(k,v){if(blocked)throw Error('denied');values.set(k,v);},removeItem(k){if(blocked)throw Error('denied');values.delete(k);}};
  const element = value=>({value,checked:false,events:{},addEventListener(k,fn){(this.events[k]||=[]).push(fn);},emit(k){for(const f of this.events[k]||[])f();}});
- const radios=[element('cards'),element('compact')],reset=element(),status={textContent:''};
+ const radios=[element('cards'),element('compact'),element('list')],reset=element(),status={textContent:''};
  const panel={querySelectorAll(){return radios;},querySelector(s){return s==='[data-post-view-status]'?status:reset;}};
  const document={documentElement:{dataset:{}},querySelector(){return panel;}};
  const window={events:{},addEventListener(k,f){this.events[k]=f;}};
@@ -34,3 +34,13 @@ denied.radios[1].checked=true;denied.radios[1].emit('change');
 assert.equal(denied.document.documentElement.dataset.postView,'compact');assert.match(denied.status.textContent,/无法保存/);
 denied.reset.emit('click');assert.equal(denied.document.documentElement.dataset.postView,'cards');
 console.log('PASS article-view restore, invalid/blocked storage, cross-tab updates, idempotence, and reset preserves task data');
+
+const split=setup('list');
+assert.equal(split.document.documentElement.dataset.postView,'list','image-and-text list survives restoration');
+split.values.set('anxiu-post-view-v1','compact');split.window.events.storage({key:'anxiu-post-view-v1'});
+assert.equal(split.document.documentElement.dataset.postView,'compact','list mode does not break existing cross-tab preferences');
+console.log('PASS Firefly-style list mode preserves and synchronizes the saved layout');
+
+split.radios[2].checked=true;split.radios[2].emit('change');
+assert.equal(split.values.get('anxiu-post-view-v1'),'list','selecting the new layout saves its own value');
+assert.equal(split.radios[2].checked,true);

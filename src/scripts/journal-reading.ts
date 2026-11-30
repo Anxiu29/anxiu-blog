@@ -51,46 +51,73 @@ export async function shareArticleLink(
 
 const sharingInitialized = new WeakSet<HTMLElement>();
 export function initializeArticleSharing() {
-	for (const widget of document.querySelectorAll<HTMLElement>(
-		"[data-share-widget]",
-	)) {
+	for (const widget of document.querySelectorAll<HTMLElement>("[data-share-widget]")) {
 		if (sharingInitialized.has(widget)) continue;
-		const button = widget.querySelector<HTMLButtonElement>(
-			"[data-article-share]",
-		);
+		const buttons = [...widget.querySelectorAll<HTMLButtonElement>("[data-article-share]")];
+		const toggle = widget.querySelector<HTMLButtonElement>("[data-share-toggle]");
 		const status = widget.querySelector<HTMLElement>("[data-share-status]");
-		const fallback = widget.querySelector<HTMLElement>("[data-share-fallback]");
-		const address = widget.querySelector<HTMLInputElement>(
-			"[data-share-address]",
-		);
-		if (!button || !status || !fallback || !address) continue;
+		const panel = widget.querySelector<HTMLElement>("[data-share-fallback]");
+		const address = widget.querySelector<HTMLInputElement>("[data-share-address]");
+		if (!buttons.length || !status || !panel || !address) continue;
 		sharingInitialized.add(widget);
-		button.addEventListener("click", async () => {
-			button.disabled = true;
-			const result = await shareArticleLink(
-				button.dataset.url || location.href,
-				button.dataset.title || document.title,
-				button.hasAttribute("data-native-share"),
-			);
-			button.disabled = false;
-			status.textContent = {
-				shared: "谢谢你的分享。",
-				copied: "文章链接已复制。",
-				manual: "请选中下方地址并手动复制。",
-				cancelled: "已取消分享。",
-			}[result];
-			fallback.hidden = result !== "manual";
-			if (result === "manual") {
-				address.focus();
-				address.select();
-			}
+		const trigger = toggle || buttons[0]!;
+		let action = 0;
+		function setOpen(open: boolean) {
+			panel!.hidden = !open;
+			toggle?.setAttribute("aria-expanded", String(open));
+		}
+		function close() {
+			++action;
+			setOpen(false);
+			status!.textContent = "";
+			trigger.focus({ preventScroll: true });
+		}
+		toggle?.addEventListener("click", () => {
+			if (!panel.hidden) { close(); return; }
+			++action;
+			setOpen(true);
+			status.textContent = "";
+			address.focus({ preventScroll: true });
+			address.select();
 		});
-		widget
-			.querySelector<HTMLButtonElement>("[data-share-dismiss]")
-			?.addEventListener("click", () => {
-				fallback.hidden = true;
-				button.focus({ preventScroll: true });
+		for (const button of buttons) {
+			const native = button.hasAttribute("data-native-share");
+			if (native) button.hidden = typeof navigator.share !== "function";
+			button.addEventListener("click", async () => {
+				const current = ++action;
+				button.disabled = true;
+				button.setAttribute("aria-busy", "true");
+				status.textContent = native ? "正在打开系统分享，也可以直接复制链接。" : "正在复制链接…";
+				try {
+					const result = await shareArticleLink(
+						button.dataset.url || address.value || location.href,
+						button.dataset.title || document.title,
+						native,
+					);
+					if (!widget.isConnected || current !== action) return;
+					status.textContent = {
+						shared: "已打开系统分享。",
+						copied: "文章链接已复制。",
+						manual: "请选中下方地址并手动复制。",
+						cancelled: "已取消系统分享，仍可复制链接。",
+					}[result];
+					if (result === "manual") {
+						setOpen(true);
+						address.focus({ preventScroll: true });
+						address.select();
+					} else if (!toggle) setOpen(false);
+				} finally {
+					button.disabled = false;
+					button.removeAttribute("aria-busy");
+				}
 			});
+		}
+		widget.querySelector<HTMLButtonElement>("[data-share-dismiss]")?.addEventListener("click", close);
+		widget.addEventListener("keydown", (event) => {
+			if (event.key !== "Escape" || panel.hidden) return;
+			event.preventDefault();
+			close();
+		});
 	}
 }
 
@@ -198,12 +225,25 @@ export function initializeReadingTools() {
 }
 
 const tocInitialized = new WeakSet<HTMLElement>();
+/** Keep an active entry visible inside its own scroll container, without moving the page. */
+export function getTocScrollTop(
+  box: {top: number; bottom: number; scrollTop: number; clientHeight: number; scrollHeight: number},
+  item: {top: number; bottom: number},
+  padding = 12,
+) {
+  let next = box.scrollTop;
+  if (item.top < box.top + padding) next += item.top - box.top - padding;
+  else if (item.bottom > box.bottom - padding) next += item.bottom - box.bottom + padding;
+  return Math.max(0, Math.min(Math.max(0, box.scrollHeight - box.clientHeight), next));
+}
+
 export function initializeArticleToc() {
 	const column = document.querySelector<HTMLElement>(".article-column");
 	const lists = [...document.querySelectorAll<HTMLElement>("[data-toc-items]")];
 	if (!column || !lists.length || tocInitialized.has(column)) return;
 	tocInitialized.add(column);
 	let signature = "";
+	let previousCurrent: string | undefined;
 	let scheduled = false;
 	let disposed = false;
 	function update() {
@@ -248,10 +288,20 @@ export function initializeArticleToc() {
 		for (const link of document.querySelectorAll<HTMLAnchorElement>(
 			"[data-toc-link]",
 		)) {
-			if (decodeURIComponent(link.hash.slice(1)) === current)
-				link.setAttribute("aria-current", "location");
+			if (decodeURIComponent(link.hash.slice(1)) === current) {
+        link.setAttribute("aria-current", "location");
+        if (current !== previousCurrent) {
+          const scroller = link.closest<HTMLElement>(".article-toc nav");
+          if (scroller && scroller.clientHeight > 0) {
+            const rect = scroller.getBoundingClientRect();
+            const next = getTocScrollTop({ top: rect.top, bottom: rect.bottom, scrollTop: scroller.scrollTop, clientHeight: scroller.clientHeight, scrollHeight: scroller.scrollHeight }, link.getBoundingClientRect());
+            if (next !== scroller.scrollTop) scroller.scrollTop = next;
+          }
+        }
+      }
 			else link.removeAttribute("aria-current");
 		}
+		previousCurrent = current;
 		scheduled = false;
 	}
 	function schedule() {

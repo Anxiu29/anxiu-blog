@@ -140,3 +140,81 @@ test('page swap detaches old article controls and observers before another artic
  for(const type of ['keydown','scroll','password:decrypted']) assert.equal((f.listeners.get(type)||[]).length,0,type);
  assert.ok(f.observers.every(o=>o.disconnected));
 });
+
+test('TOC follows a clipped active heading without moving an already visible entry',()=>{
+ const {getTocScrollTop}=load();
+ const box={top:100,bottom:400,scrollTop:200,clientHeight:300,scrollHeight:1000};
+ assert.equal(getTocScrollTop(box,{top:200,bottom:240}),200);
+ assert.equal(getTocScrollTop(box,{top:440,bottom:480}),292);
+ assert.equal(getTocScrollTop(box,{top:70,bottom:100}),158);
+ assert.equal(getTocScrollTop({...box,scrollTop:690},{top:440,bottom:480}),700);
+ assert.equal(getTocScrollTop({...box,scrollHeight:300,scrollTop:0},{top:440,bottom:480}),0);
+});
+
+function shareFixture(services = {}) {
+  let focused;
+  function node(attrs = {}) {
+    const handlers = {};
+    return { hidden: false, disabled: false, textContent: '', dataset: {url:'https://example.test/posts/one/',title:'One'}, attrs, isConnected:true,
+      addEventListener(name, fn) {(handlers[name] ||= []).push(fn);},
+      async emit(name, event = {}) {for(const fn of handlers[name] || []) await fn(event);},
+      hasAttribute(name) {return name in attrs;}, getAttribute(name) {return attrs[name] ?? null;},
+      setAttribute(name, value) {attrs[name] = String(value);}, removeAttribute(name) {delete attrs[name];},
+      focus() {focused = this;}, select() {this.selected = true;},
+    };
+  }
+  const toggle = node({'aria-expanded':'false'}), copy = node(), native = node({'data-native-share':''}), status = node(), address = node(), panel = node(), dismiss = node();
+  panel.hidden = true;
+  const selectors = {'[data-share-toggle]':toggle,'[data-article-share]':copy,'[data-share-status]':status,'[data-share-fallback]':panel,'[data-share-address]':address,'[data-share-dismiss]':dismiss};
+  const widget = {...node(), querySelector: selector => selectors[selector] || null, querySelectorAll: () => [copy,native]};
+  const api = load({navigator:services,document:{title:'One',querySelectorAll:()=>[widget]},location:{href:'https://example.test/posts/one/'}});
+  return {api,toggle,copy,native,status,address,panel,dismiss,widget,get focused() {return focused;}};
+}
+
+test('opening article share immediately reveals an address without invoking system share', async () => {
+  let calls = 0;
+  const f = shareFixture({share: async()=>{calls++;}});
+  f.api.initializeArticleSharing(); f.api.initializeArticleSharing();
+  await f.toggle.emit('click');
+  assert.equal(f.panel.hidden,false);
+  assert.equal(f.toggle.attrs['aria-expanded'],'true');
+  assert.equal(f.address.selected,true);
+  assert.equal(calls,0);
+  await f.dismiss.emit('click');
+  assert.equal(f.panel.hidden,true);
+  assert.equal(f.toggle.attrs['aria-expanded'],'false');
+  assert.equal(f.focused,f.toggle);
+});
+
+test('a pending system share never blocks copying or closing the article share panel', async () => {
+  let finish;
+  const writes = [];
+  const f = shareFixture({share:()=>new Promise(resolve=>{finish=resolve;}),clipboard:{writeText:async value=>writes.push(value)}});
+  f.api.initializeArticleSharing();
+  await f.toggle.emit('click');
+  const pending = f.native.emit('click');
+  assert.equal(f.native.disabled,true);
+  assert.equal(f.copy.disabled,false);
+  assert.match(f.status.textContent,/系统分享/);
+  await f.copy.emit('click');
+  assert.deepEqual(writes,['https://example.test/posts/one/']);
+  assert.equal(f.panel.hidden,false);
+  assert.match(f.status.textContent,/已复制/);
+  await f.widget.emit('keydown',{key:'Escape',preventDefault(){}});
+  assert.equal(f.panel.hidden,true);
+  assert.equal(f.toggle.attrs['aria-expanded'],'false');
+  finish(); await pending;
+  assert.equal(f.native.disabled,false);
+  assert.equal(f.panel.hidden,true);
+});
+
+test('article share keeps manual copy available without system share or clipboard permission', async () => {
+  const f = shareFixture({clipboard:{writeText:async()=>{throw Error('denied');}}});
+  f.api.initializeArticleSharing();
+  assert.equal(f.native.hidden,true);
+  await f.toggle.emit('click'); await f.copy.emit('click');
+  assert.equal(f.panel.hidden,false);
+  assert.equal(f.address.selected,true);
+  assert.equal(f.copy.disabled,false);
+  assert.match(f.status.textContent,/手动复制/);
+});

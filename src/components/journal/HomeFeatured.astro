@@ -3,6 +3,7 @@ import { getPostMedia } from "@/data/post-media";
 import { getSortedPosts } from "@/utils/content-utils";
 import { getPostUrlBySlug } from "@/utils/url-utils";
 import Icon from "./Icon.astro";
+import JournalImage from "./JournalImage.astro";
 
 const posts = await getSortedPosts();
 const selections = [
@@ -38,8 +39,8 @@ const entries = (
 ---
 {entries.length > 0 && <section class="home-featured-work" aria-labelledby="featured-work-heading">
   <div class="featured-work-heading"><div><p>PROJECT NOTES</p><h2 id="featured-work-heading">做过的一些东西</h2></div><a href="/projects/">全部作品 <Icon name="arrow"/></a></div>
-  <div class="featured-work-grid">{entries.map(entry => <a class="featured-work-card" href={getPostUrlBySlug(entry.post.id)}>
-    <div class="featured-work-image" data-post-cover><img src={entry.media.src} alt="" width={entry.media.width} height={entry.media.height} loading="lazy" decoding="async"/><span class="post-cover-fallback" data-cover-fallback hidden><Icon name="image"/><span>查看作品记录</span></span><span class="featured-work-arrow" aria-hidden="true"><Icon name="arrow"/></span></div>
+  <div class="featured-work-grid">{entries.map((entry, index) => <a class="featured-work-card" href={getPostUrlBySlug(entry.post.id)}>
+    <div class="featured-work-image" data-post-cover><JournalImage media={entry.media} loading={index === 0 ? "eager" : "lazy"} priority={index === 0} sizes="(min-width:1351px) 430px, (min-width:1051px) 35vw, (min-width:601px) 44vw, 100vw"/><span class="post-cover-fallback" data-cover-fallback hidden><Icon name="image"/><span>查看作品记录</span></span><span class="featured-work-arrow" aria-hidden="true"><Icon name="arrow"/></span></div>
     <div class="featured-work-copy"><span>{entry.label}</span><h3>{entry.title}</h3><p>{entry.description}</p></div>
   </a>)}</div>
 </section>}

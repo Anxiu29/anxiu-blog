@@ -26,7 +26,7 @@ test('local relative cover resolves by article directory and real HID screenshot
   assert.deepEqual(seen, ['/src/content/posts/notes/images/cover.webp']);
   assert.equal(local.src, '/_astro/cover.hash.webp');
   const legacy = await resolve('webhid-tool-guide', {}, async () => undefined);
-  assert.equal(legacy.width, 800); assert.equal(legacy.thumbnail, true);
+  assert.equal(legacy.width, 1400); assert.equal(legacy.height, 947); assert.equal(legacy.thumbnail, true);
 });
 test('private and demo covers never resolve; remote, traversal and invalid metadata cannot become a cover', async () => {
   let reads = 0;

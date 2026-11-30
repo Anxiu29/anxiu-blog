@@ -41,4 +41,4 @@ readingGuide:
 
 当前原版脚本的复刻功能按记录的时间间隔发送快照中的 OUT 报文，只使用 `sendReport`，不包含 Feature Report。它会向当前打开的设备真实发指令，使用前需要核对设备和快照内容。
 
-安装入口、匹配域名和完整限制放在[工具说明页](/tools/webhid-workbench/)。如果是按协议手动构造指令，可以改用 [WebHID 调试工具](/tools/hid/)，配合[通信验证记录](/posts/webhid-tool-guide/)一起查看。
+安装入口、匹配域名和完整限制放在[工具说明页](/tools/webhid-workbench/)。如果是按协议手动构造指令，可以改用 [HID 指令调试工具](/tools/hid/)，配合[通信验证记录](/posts/webhid-tool-guide/)一起查看。

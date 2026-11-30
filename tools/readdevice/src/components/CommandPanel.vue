@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useProtocolCommands } from '../composables/useProtocolCommands'
-import { toHexOmitTrailingZeros, parseHexBytes } from '../protocol/registry'
+import { toHex, toHexOmitTrailingZeros, parseHexBytes } from '../protocol/registry'
 import type { ChecksumMode } from '../protocol/types'
 import type { HidChannel } from '../hid/types'
 
@@ -56,6 +56,25 @@ const showAddForm = ref(false)
 const newPresetLabel = ref('')
 const presetMsg = ref('')
 const copyMsg = ref('')
+const frameCopyMsg = ref('')
+
+watch([presetId, protocolId, reportIdText, bodyLen, channel, checksumMode, rawHex, tab], () => {
+  frameCopyMsg.value = ''
+})
+
+async function copyOutgoingFrame() {
+  if (tab.value === 'preset' && !presetId.value) return
+  try {
+    const text = tab.value === 'preset'
+      ? toHex(buildPresetFrame(presetId.value))
+      : rawHex.value.trim()
+    if (!text) return
+    await navigator.clipboard.writeText(text)
+    frameCopyMsg.value = tab.value === 'preset' ? '完整报文已复制' : '编辑区报文已复制'
+  } catch {
+    frameCopyMsg.value = '复制失败，请在编辑区手动复制'
+  }
+}
 
 watch(
   presets,
@@ -251,29 +270,12 @@ const checksumOptions: { value: ChecksumMode; label: string }[] = [
 </script>
 
 <template>
-  <section class="cmd" v-if="deviceId">
-    <div class="cmd-header">
-      <h2>多协议指令收发</h2>
-      <div class="tabs">
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: tab === 'preset' }"
-          @click="tab = 'preset'"
-        >
-          预设填包
-        </button>
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: tab === 'raw' }"
-          @click="tab = 'raw'"
-        >
-          编辑发送
-        </button>
-      </div>
-    </div>
-
+  <div class="command-workbench" :aria-busy="busy">
+    <section class="send-pane" aria-labelledby="command-title">
+      <div class="pane-heading"><h2 id="command-title">指令发送</h2><div class="tabs" aria-label="编辑模式">
+        <button type="button" class="tab" :class="{ active: tab === 'preset' }" :aria-pressed="tab === 'preset'" @click="tab = 'preset'">预设填包</button>
+        <button type="button" class="tab" :class="{ active: tab === 'raw' }" :aria-pressed="tab === 'raw'" @click="tab = 'raw'">编辑发送</button>
+      </div></div>
     <div class="transport">
       <label>
         协议
@@ -328,93 +330,49 @@ const checksumOptions: { value: ChecksumMode; label: string }[] = [
       </label>
     </div>
 
-    <div v-if="tab === 'preset'" class="body">
-      <div class="row">
-        <select v-model="presetId" :disabled="busy || presets.length === 0">
+      <div class="preset-controls">
+        <label class="preset-picker"><span class="sr-only">指令预设</span><select v-model="presetId" :disabled="busy || presets.length === 0">
+          <option v-if="presets.length === 0" disabled value="">暂无预设，可在编辑区添加</option>
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.label }}</option>
-        </select>
-        <button type="button" class="secondary" @click="onFillPreset" :disabled="busy || !presetId">
-          填入编辑区
-        </button>
-        <button type="button" @click="onSendPreset" :disabled="!canSend || !presetId">发送</button>
-        <button
-          v-if="showDump"
-          type="button"
-          class="secondary"
-          @click="onReadHsKeymap"
-          :disabled="!canSend"
-          :title="dumpTitle"
-        >
-          {{ dumpLabel }}
-        </button>
-        <button type="button" class="secondary" @click="onToggleAddForm" :disabled="busy">
-          {{ showAddForm ? '取消添加' : '添加预设' }}
-        </button>
-        <button
-          type="button"
-          class="danger"
-          @click="onDeletePreset"
-          :disabled="busy || !presetId"
-        >
-          删除
-        </button>
+        </select></label>
+        <button type="button" class="secondary" @click="onFillPreset" :disabled="busy || !presetId">填入编辑区</button>
       </div>
-      <div v-if="showAddForm" class="add-form">
-        <label>
-          名称
-          <input v-model="newPresetLabel" type="text" placeholder="预设名称" :disabled="busy" />
-        </label>
-        <p class="hint">将使用「编辑发送」区当前 Hex 保存为预设（按协议持久化到本机）</p>
-        <button type="button" @click="onAddPreset" :disabled="busy || !rawHex.trim()">
-          确认添加
-        </button>
-      </div>
-      <p v-if="presetMsg" class="hint">{{ presetMsg }}</p>
-      <p class="preview">
-        <span class="label">组帧预览（可再改）</span>
-        <code>{{ previewHex || '（无预设）' }}</code>
-      </p>
-    </div>
 
-    <div v-else class="body">
-      <label class="hex-label">
-        报文体 Hex（不含 Report ID；按上方 Report ID / 帧长 / 通道原样发送）
-        <textarea
-          v-model="rawHex"
-          rows="5"
-          spellcheck="false"
-          :placeholder="`例: 帧长 ${bodyLen || '自定义'} 字节`"
-          :disabled="busy"
-        />
+      <label v-if="tab === 'preset'" class="editor-field">组帧预览
+        <textarea class="frame-preview" :value="previewHex" readonly rows="5" spellcheck="false" aria-label="组帧预览" placeholder="选择预设后显示组帧预览" />
       </label>
-      <p v-if="lenWarn" class="warn">{{ lenWarn }}</p>
-      <div class="row">
-        <label v-if="checksumMode !== 'none'" class="check">
-          <input v-model="autoChecksum" type="checkbox" :disabled="busy" />
-          发送前自动校验
-        </label>
-        <button type="button" class="secondary" @click="onToggleAddForm" :disabled="busy || !rawHex.trim()">
-          存为预设
-        </button>
-        <button type="button" @click="onSendRaw" :disabled="!canSend || !rawHex.trim()">
-          发送并接收
-        </button>
-      </div>
-      <div v-if="showAddForm" class="add-form">
-        <label>
-          名称
-          <input v-model="newPresetLabel" type="text" placeholder="预设名称" :disabled="busy" />
-        </label>
-        <button type="button" @click="onAddPreset" :disabled="busy || !rawHex.trim()">
-          确认添加
-        </button>
-      </div>
-      <p v-if="presetMsg" class="hint">{{ presetMsg }}</p>
-    </div>
+      <label v-else class="editor-field">报文体 Hex（不含 Report ID）
+        <textarea v-model="rawHex" rows="5" spellcheck="false" :placeholder="'例: 帧长 ' + (bodyLen || '自定义') + ' 字节'" :disabled="busy" />
+      </label>
+      <p v-if="tab === 'raw' && lenWarn" class="warn">{{ lenWarn }}</p>
+      <p v-if="tab === 'preset'" class="editor-note">预览省略末尾 00，复制时保留完整报文。</p>
+      <label v-if="tab === 'raw' && checksumMode !== 'none'" class="check"><input v-model="autoChecksum" type="checkbox" :disabled="busy" />发送前自动校验</label>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="busy" class="status">收发中…</p>
+      <div class="send-actions">
+        <button v-if="tab === 'preset'" type="button" @click="onSendPreset" :disabled="!canSend || !presetId">{{ busy ? '收发中…' : '发送并接收' }}</button>
+        <button v-else type="button" @click="onSendRaw" :disabled="!canSend || !rawHex.trim()">{{ busy ? '收发中…' : '发送并接收' }}</button>
+        <button type="button" class="secondary" @click="copyOutgoingFrame" :disabled="busy || (tab === 'preset' ? !presetId : !rawHex.trim())">{{ tab === 'preset' ? '复制完整报文' : '复制报文' }}</button>
+        <button v-if="showDump" type="button" class="secondary" @click="onReadHsKeymap" :disabled="!canSend" :title="dumpTitle">{{ dumpLabel }}</button>
+      </div>
+      <p v-if="frameCopyMsg" class="feedback" role="status">{{ frameCopyMsg }}</p>
+      <p v-if="!deviceId" class="hint connection-note">请先在上方授权并选择设备；当前可以查看协议或编辑报文。</p>
 
+      <div class="preset-management">
+        <button type="button" class="link" @click="onToggleAddForm" :disabled="busy || (tab === 'raw' && !rawHex.trim())">{{ showAddForm ? '取消添加' : tab === 'raw' ? '存为预设' : '添加预设' }}</button>
+        <button type="button" class="link danger-link" @click="onDeletePreset" :disabled="busy || !presetId">删除预设</button>
+        <span>预设保存在当前浏览器</span>
+      </div>
+      <div v-if="showAddForm" class="add-form"><label>名称<input v-model="newPresetLabel" type="text" placeholder="预设名称" :disabled="busy" /></label>
+        <p class="hint">保存「编辑发送」区当前 Hex，按协议保存在本机。</p>
+        <button type="button" @click="onAddPreset" :disabled="busy || !rawHex.trim()">确认添加</button>
+      </div>
+      <p v-if="presetMsg" class="hint" role="status">{{ presetMsg }}</p>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-else-if="busy" class="status" role="status">正在发送并等待设备响应…</p>
+    </section>
+
+    <section class="receive-pane" aria-labelledby="response-title">
+      <div class="pane-heading"><h2 id="response-title">接收与解析</h2><button v-if="log.length || requestHex || responseHex || parsedText" type="button" class="link" aria-label="清空结果与日志" title="清空回包、解析和收发日志" @click="clearLog" :disabled="busy">清空</button><span v-else class="pane-status">等待收发</span></div>
     <div v-if="requestHex || responseHex" class="result">
       <div class="field" v-if="requestHex">
         <span class="label">TX Hex（末尾 00 已省略）</span>
@@ -442,400 +400,107 @@ const checksumOptions: { value: ChecksumMode; label: string }[] = [
       </div>
       <div class="field" v-if="parsedText">
         <div class="label-row">
-          <span class="label">解析</span>
-          <button type="button" class="link" @click="onCopyParsed">复制</button>
+          <span class="label">解析结果</span>
+          <button type="button" class="link" @click="onCopyParsed">复制解析</button>
           <span v-if="copyMsg" class="hint-inline">{{ copyMsg }}</span>
         </div>
         <pre class="parsed">{{ parsedText }}</pre>
       </div>
     </div>
 
-    <div v-if="log.length" class="log">
-      <div class="log-head">
-        <span class="label">收发日志</span>
-        <button type="button" class="link" @click="clearLog">清空</button>
+
+      <div v-if="!responseHex" class="packet-empty"><span class="label">RX Hex</span><p>{{ busy ? '正在等待设备响应…' : '尚未收到回包' }}</p></div>
+      <div v-if="!parsedText" class="packet-empty parse-empty"><span class="label">解析结果</span><p>支持的协议会自动解析设备回包。</p></div>
+      <div class="log"><div class="log-head"><h3>收发日志<span class="log-count">{{ log.length }} 条</span></h3></div>
+        <p v-if="!log.length" class="hint">每次发送与接收会按时间记录在这里。</p>
+        <ul v-else><li v-for="(item, i) in log" :key="i"><span class="time">{{ item.time }}</span><span class="dir" :class="item.direction.toLowerCase()">{{ item.direction }}</span><span class="note">{{ item.note || '' }}</span><code>{{ item.hex }}</code></li></ul>
       </div>
-      <ul>
-        <li v-for="(item, i) in log" :key="i">
-          <span class="time">{{ item.time }}</span>
-          <span class="dir" :class="item.direction.toLowerCase()">{{ item.direction }}</span>
-          <span class="note">{{ item.note || '' }}</span>
-          <code>{{ item.hex }}</code>
-        </li>
-      </ul>
-    </div>
-  </section>
+    </section>
+  </div>
 </template>
 
 <style scoped>
-.cmd {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid #e2e8f0;
+.command-workbench { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.send-pane, .receive-pane { min-width: 0; }
+.receive-pane { border-left: 1px solid var(--line); padding-left: 28px; }
+.pane-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; min-height: 44px; }
+.pane-heading h2 { font-size: 19px; }
+.pane-status { color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 6px; }
+.tab { min-height: 44px; font-size: 15px; background: var(--surface); color: var(--muted); border: 1px solid var(--input-line); padding: 7px 12px; }
+.tab.active { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.tab:hover:not(:disabled) { color: var(--text); background: var(--subtle); }
+.tab.active:hover:not(:disabled) { color: var(--surface); background: var(--accent-hover); }
+.transport { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; margin-bottom: 18px; }
+.transport label, .add-form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; min-width: 0; }
+.transport select, .transport input { width: 100%; min-width: 0; padding-inline: 10px; }
+.transport input { font-family: var(--mono); }
+.preset-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.preset-picker { flex: 1 1 260px; min-width: 0; }
+.preset-picker select { width: 100%; min-width: 0; }
+.editor-field { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
+textarea { width: 100%; min-height: 190px; resize: vertical; font-family: var(--mono); font-size: 15px; line-height: 1.8; background: var(--surface); }
+.frame-preview { cursor: text; }
+.editor-note { color: var(--muted); font-size: 13px; margin: 7px 0 0; }
+.send-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.send-actions > button:first-child { min-width: 140px; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; min-height: 44px; margin-top: 4px; }
+.warn { margin: 7px 0 0; color: var(--warning); font-size: 13px; line-height: 1.7; }
+.hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.connection-note { margin-top: 12px; }
+.feedback { color: var(--accent); font-size: 13px; margin: 8px 0 0; }
+.preset-management { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; }
+.preset-management > span { font-size: 13px; color: var(--muted); }
+button.link { font-size: 13px; color: var(--accent); background: transparent; padding: 6px 2px; border: 0; min-height: 44px; font-weight: 400; }
+button.link:hover:not(:disabled) { background: var(--accent-soft); }
+button.danger-link { color: var(--danger); }
+button.danger-link:hover:not(:disabled) { background: var(--danger-soft); }
+.add-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding: 14px; background: var(--subtle); border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 12px; }
+.add-form label { flex: 1 1 200px; }
+.add-form input { width: 100%; }
+.add-form .hint { flex-basis: 100%; }
+.result { display: flex; flex-direction: column; gap: 14px; }
+.field, .packet-empty { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.field { display: flex; flex-direction: column; gap: 10px; }
+.label { font-size: 13px; color: var(--muted); }
+.mono { display: block; color: var(--text); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 190px; overflow: auto; }
+.label-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.hint-inline { color: var(--accent); font-size: 13px; }
+.parsed { margin: 0; color: var(--text); font-size: 15px; line-height: 1.8; white-space: pre; max-height: 360px; overflow: auto; user-select: text; }
+.dec-block { display: flex; flex-direction: column; gap: 10px; }
+.dec-row { display: flex; align-items: flex-start; gap: 12px; }
+.dec-tag { color: var(--muted); font: 600 13px/1.8 var(--mono); }
+.dec-block .mono { flex: 1; min-width: 0; }
+.packet-empty { margin-top: 14px; min-height: 108px; }
+.receive-pane > .pane-heading + .packet-empty { margin-top: 0; }
+.packet-empty p { color: var(--muted); font-size: 15px; margin: 14px 0 4px; }
+.parse-empty { min-height: 128px; }
+.log { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 20px; }
+.log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.log-head h3 { font-size: 16px; font-weight: 600; margin: 0; }
+.log-count { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 12px; }
+.log ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.log li { display: grid; grid-template-columns: 76px 28px minmax(0, 1fr); gap: 4px 8px; padding: 10px 0; font: 13px/1.7 var(--mono); }
+.log li + li { border-top: 1px solid var(--line); }
+.time, .note { color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.dir { color: var(--accent); font-weight: 700; }
+.dir.rx { color: var(--text); }
+.log code { grid-column: 3; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 950px) {
+  .command-workbench { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .receive-pane { border-left: 0; border-top: 1px solid var(--line); padding: 22px 0 0; }
 }
-
-.cmd-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.85rem;
-}
-
-h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.tabs {
-  display: flex;
-  gap: 0.35rem;
-}
-
-.tab {
-  padding: 0.35rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #fff;
-  color: #475569;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.tab.active {
-  background: #1565c0;
-  border-color: #1565c0;
-  color: #fff;
-}
-
-.transport {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem 0.75rem;
-  margin-bottom: 0.85rem;
-  padding: 0.65rem 0.75rem;
-  background: #f8fafc;
-  border-radius: 8px;
-}
-
-.transport label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.72rem;
-  color: #64748b;
-}
-
-.transport select,
-.transport input {
-  min-width: 88px;
-  padding: 0.35rem 0.45rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #fff;
-  font-size: 0.85rem;
-  color: #0f172a;
-}
-
-.transport input.narrow {
-  width: 72px;
-  min-width: 72px;
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-select {
-  min-width: 220px;
-  flex: 1;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #fff;
-}
-
-button {
-  padding: 0.45rem 0.9rem;
-  border: none;
-  border-radius: 6px;
-  background: #1565c0;
-  color: #fff;
-  cursor: pointer;
-}
-
-button.secondary {
-  background: #fff;
-  color: #1565c0;
-  border: 1px solid #1565c0;
-}
-
-button.danger {
-  background: #fff;
-  color: #b91c1c;
-  border: 1px solid #fca5a5;
-}
-
-button:disabled,
-select:disabled,
-textarea:disabled,
-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.add-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem 0.75rem;
-  align-items: flex-end;
-  padding: 0.65rem 0.75rem;
-  background: #f8fafc;
-  border-radius: 8px;
-}
-
-.add-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.72rem;
-  color: #64748b;
-  flex: 1;
-  min-width: 180px;
-}
-
-.add-form input {
-  padding: 0.4rem 0.55rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  color: #0f172a;
-}
-
-.hint {
-  margin: 0;
-  font-size: 0.78rem;
-  color: #64748b;
-  flex-basis: 100%;
-}
-
-button.link {
-  background: transparent;
-  color: #1565c0;
-  padding: 0;
-  border: none;
-  font-size: 0.8rem;
-}
-
-.preview,
-.hex-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  color: #64748b;
-}
-
-.preview code,
-.mono {
-  display: block;
-  padding: 0.55rem 0.7rem;
-  background: #f4f6f8;
-  border-radius: 8px;
-  color: #0f172a;
-  font-size: 0.78rem;
-  word-break: break-all;
-  line-height: 1.45;
-}
-
-.mono.scroll {
-  max-height: 160px;
-  overflow: auto;
-}
-
-.dec-block {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.55rem 0.7rem;
-  background: #f4f6f8;
-  border-radius: 8px;
-}
-
-.dec-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-}
-
-.dec-tag {
-  flex: 0 0 auto;
-  margin-top: 0.1rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #64748b;
-  min-width: 1.6rem;
-}
-
-.dec-block .mono {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-}
-
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8rem;
-  resize: vertical;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.85rem;
-  color: #334155;
-  margin-right: auto;
-}
-
-.warn {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #b45309;
-}
-
-.error {
-  color: #b91c1c;
-  margin: 0.75rem 0 0;
-  font-size: 0.875rem;
-}
-
-.status {
-  color: #64748b;
-  margin: 0.75rem 0 0;
-  font-size: 0.875rem;
-}
-
-.result {
-  margin-top: 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.label {
-  font-size: 0.75rem;
-  color: #6b7280;
-}
-
-.label-row {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.hint-inline {
-  font-size: 0.75rem;
-  color: #0f766e;
-}
-
-.parsed {
-  margin: 0;
-  padding: 0.55rem 0.7rem;
-  background: #eff6ff;
-  border-radius: 8px;
-  color: #1e3a5f;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  white-space: pre;
-  overflow-x: auto;
-  max-height: 420px;
-  overflow-y: auto;
-  font-family: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
-  user-select: text;
-}
-
-.log {
-  margin-top: 0.9rem;
-}
-
-.log-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.4rem;
-}
-
-.log ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-height: 180px;
-  overflow: auto;
-}
-
-.log li {
-  display: grid;
-  grid-template-columns: auto auto auto 1fr;
-  gap: 0.45rem;
-  align-items: start;
-  font-size: 0.75rem;
-}
-
-.note {
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.time {
-  color: #94a3b8;
-  font-variant-numeric: tabular-nums;
-}
-
-.dir {
-  font-weight: 700;
-  min-width: 1.5rem;
-}
-
-.dir.tx {
-  color: #1565c0;
-}
-
-.dir.rx {
-  color: #0f766e;
-}
-
-.log code {
-  word-break: break-all;
-  color: #334155;
+@media (max-width: 540px) {
+  .pane-heading h2 { font-size: 18px; }
+  .tabs { width: 100%; }
+  .tab { flex: 1; }
+  .transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .transport label:first-child, .transport label:last-child { grid-column: 1 / -1; }
+  .preset-picker { flex-basis: 100%; }
+  .preset-controls > button { width: 100%; }
+  .send-actions > button { flex: 1; }
+  .preset-management { gap: 4px 16px; }
+  .preset-management > span { flex-basis: 100%; }
+  .field, .packet-empty { padding: 12px; }
 }
 </style>

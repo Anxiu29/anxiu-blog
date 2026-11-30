@@ -41,5 +41,11 @@
   "public:images/backgrounds/anime-live-poster.webp": "49675c80a6987da29c",
   "public:branding/clover-avatar.png": "a6d5b8a3d3b7a4d0b5",
   "public:branding/avatar.jpg": "9b9f9f9c9b987f6c5a",
-  "public:branding/avatar-photo.jpg": "72605b918070c5b6a8"
+  "public:branding/avatar-photo.jpg": "72605b918070c5b6a8",
+  "src:assets/journal/hid-interface.jpg": "e7ebf1e7eef6eff3f9",
+  "src:assets/journal/fog-town.jpg": "151e1e0f1416171b17",
+  "src:assets/journal/anxiu-interface.jpg": "edf1f4e5edefecf1f3",
+  "public:images/projects/hid-workbench-20261130.jpg": "f1f3f7f6f7faf7f8fa",
+  "public:images/projects/hid-appearance-20261130.webp": "f0f1f6f5f6f9f3f5f8",
+  "src:assets/journal/hid-workbench-20261130.jpg": "f1f3f7f6f7faf7f8fa"
 }

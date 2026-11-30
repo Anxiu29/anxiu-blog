@@ -4,6 +4,7 @@ export interface PostMedia {
 	width: number;
 	height: number;
 	thumbnail?: boolean;
+	fullSize?: boolean;
 	position?: string;
 	frontmatter?: boolean;
 }
@@ -19,11 +20,12 @@ type Asset = { src: string; width: number; height: number };
 // Actual project screenshots only. An absent image never gets a generated cover.
 const projectMedia: Record<string, PostMedia> = {
 	"webhid-tool-guide": {
-		src: "/images/projects/hid-interface.jpg",
-		caption: "HID 工具界面，未连接设备",
-		width: 800,
-		height: 230,
+		src: "/images/projects/hid-workbench-20261130.jpg",
+		caption: "新版 HID 指令调试工具：左侧组帧发送，右侧接收与解析",
+		width: 1400,
+		height: 947,
 		thumbnail: true,
+		fullSize: true,
 		position: "top",
 	},
 	"anxiu-demo": {
@@ -49,7 +51,7 @@ export async function resolvePostMedia(
 	const key = id.replace(/\.(md|mdx)$/, "");
 	const fallback = projectMedia[key];
 	const image = data.image?.trim();
-	if (!image) return fallback && { ...fallback, position: data.imagePosition };
+	if (!image) return fallback && { ...fallback, position: data.imagePosition || fallback.position };
 	// Cover assets are local build inputs, never remote requests or CSS/URL snippets.
 	if (
 		/[\\%?:#]/.test(image) ||

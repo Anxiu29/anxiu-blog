@@ -1,7 +1,7 @@
 import type {
 	BackgroundImageId,
 	BackgroundVideoId,
-} from "@/scripts/background-settings";
+} from "../scripts/background-settings";
 export const backgroundImages: {
 	id: BackgroundImageId;
 	title: string;

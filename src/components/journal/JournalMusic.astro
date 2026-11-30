@@ -33,7 +33,7 @@ const PlaylistHeading = embedded ? "h2" : "h3";
   <form id="music-online-form" class="music-online-form" hidden>
     <div class="music-online-fields"><label>音乐平台<select name="platform" data-music-platform><option value="netease">网易云音乐</option><option value="tencent">QQ 音乐</option></select></label><label for="music-playlist-input">歌单链接或 ID<input id="music-playlist-input" name="playlist" type="text" inputmode="url" maxlength="600" placeholder="粘贴公开歌单链接或数字 ID" autocomplete="off" aria-describedby="music-online-help music-source-status" /></label></div>
     <div class="music-online-actions"><button class="music-load-list" type="submit" data-music-load>加载歌单</button><button type="button" data-music-example>填入默认歌单</button><button type="button" data-music-cancel hidden>取消加载</button></div>
-    <p id="music-online-help">手动加载后连接第三方音乐接口；部分歌曲可能无法播放。加载成功后，选一首开始听；刷新后回到默认歌单。</p>
+    <p id="music-online-help">默认歌单在打开或刷新博客时自动同步网易云，失败时使用备用列表。也可以手动加载其他公开歌单；部分歌曲可能无法播放。刷新后回到默认歌单。</p>
     <p id="music-source-status" data-music-source-status role="status" aria-live="polite"></p>
   </form>
   <div class="music-playlist-heading"><PlaylistHeading>播放列表</PlaylistHeading><div class="music-queue-tools"><span data-music-count>{journalMusic.tracks.length} 首</span><button type="button" data-music-locate aria-label="在歌单中定位当前曲目">定位当前</button></div></div>
@@ -52,7 +52,7 @@ const PlaylistHeading = embedded ? "h2" : "h3";
   <span class="music-floating-current" data-floating-current></span><span class="music-floating-next" data-floating-next></span>
 </button>
 <MusicPet/>
-<div id="music-config" hidden data-auto-play="false" data-tracks={JSON.stringify(journalMusic.tracks)}></div>
+<div id="music-config" hidden data-auto-play="false" data-default-playlist={journalMusic.sourceUrl} data-tracks={JSON.stringify(journalMusic.tracks)}></div>
 </div>
 <script>
   import { initializeJournalMusic } from "@/scripts/journal-music";

@@ -16,6 +16,7 @@ export interface BackgroundSettings {
 	mode: BackgroundMode;
 	video: BackgroundVideoId;
 	videoPaused: boolean;
+	videoAutoplay: boolean;
 	color: string;
 	overlay: number;
 	blur: number;
@@ -26,6 +27,7 @@ export const DEFAULT_BACKGROUND: BackgroundSettings = {
 	mode: "image",
 	video: "luo-xiaohei",
 	videoPaused: false,
+	videoAutoplay: false,
 	wallpaper: "cloud-pals",
 	color: "#9dcdf0",
 	overlay: 40,
@@ -57,6 +59,10 @@ export function normalizeBackground(value: unknown): BackgroundSettings {
 		...(wallpaper ? { wallpaper } : {}),
 		video: v.video === "local" ? "local" : "luo-xiaohei",
 		videoPaused: v.videoPaused === true,
+		videoAutoplay:
+			v.videoAutoplay === true ||
+			(v.videoAutoplay === undefined &&
+				v.mode === "video" && !removedVideo && v.videoPaused !== true),
 		color:
 			typeof v.color === "string" && /^#[0-9a-f]{6}$/i.test(v.color)
 				? v.color.toLowerCase()

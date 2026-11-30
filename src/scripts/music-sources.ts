@@ -186,6 +186,7 @@ export async function loadMetingPlaylist(
 			}).toString();
 			const response = await fetcher(url.href, {
 				signal: request.signal,
+				cache: "no-store",
 				credentials: "omit",
 				referrerPolicy: "no-referrer",
 			});

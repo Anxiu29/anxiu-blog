@@ -53,7 +53,10 @@ export function initializeJournalMusic() {
 	panel.dataset.initialized = "true";
 	let tracks: Track[] = JSON.parse(config.dataset.tracks || "[]");
 	if (!tracks.length) return;
-	const curatedTracks = tracks;
+	let curatedTracks = tracks;
+	let defaultRequest: AbortController | undefined;
+	let defaultSynced = false;
+	let defaultSourceNote = "默认歌单 · 在线播放";
 	let sourceKind: "curated" | "online" = "curated";
 	let sourceView: "curated" | "online" = "curated";
 	let sourceRequest: AbortController | undefined;
@@ -126,17 +129,22 @@ export function initializeJournalMusic() {
 	} catch {
 		/* Storage is optional. */
 	}
-	const savedIndex = saved.index;
+	const songIdentity = (url: string) => officialMusicPage(url) || url;
+	const savedIdentity =
+		typeof saved.url === "string" ? songIdentity(saved.url) : undefined;
+	const savedIndex = savedIdentity
+		? tracks.findIndex((track) => songIdentity(track.url) === savedIdentity)
+		: saved.index;
 	let index =
 		typeof savedIndex === "number" &&
 		Number.isInteger(savedIndex) &&
 		savedIndex >= 0 &&
 		savedIndex < tracks.length &&
-		(!saved.url || saved.url === tracks[savedIndex].url)
+		(!savedIdentity || savedIdentity === songIdentity(tracks[savedIndex].url))
 			? savedIndex
 			: 0;
 	let resumeTime =
-		(!saved.url || saved.url === tracks[index].url) &&
+		(!savedIdentity || savedIdentity === songIdentity(tracks[index].url)) &&
 		typeof saved.time === "number" &&
 		Number.isFinite(saved.time)
 			? Math.max(0, saved.time)
@@ -680,6 +688,10 @@ export function initializeJournalMusic() {
 			sourceKind === "curated"
 				? "正在使用：默认歌单"
 				: `正在使用：${sourceLink.textContent}`;
+		find("[data-music-source-note]").textContent =
+			sourceKind === "curated"
+				? defaultSourceNote
+				: "在线歌单 · 第三方接口 · 手动播放";
 	}
 
 	function filterQueue() {
@@ -1050,13 +1062,89 @@ export function initializeJournalMusic() {
 		sourceLink.textContent = title;
 		sourceLink.href = href;
 		updateOfficialLink();
-		find("[data-music-source-note]").textContent =
-			kind === "curated"
-				? "默认歌单 · 在线播放"
-				: "在线歌单 · 第三方接口 · 手动播放";
 		renderSourceView();
 		find<HTMLDetailsElement>("[data-music-queue-panel]").open = true;
 		message("歌单已就绪，选一首开始听。");
+	}
+	function cancelDefaultSync() {
+		if (!defaultRequest) return;
+		defaultRequest.abort();
+		defaultRequest = undefined;
+		panel.dataset.defaultSync = "cancelled";
+		defaultSourceNote = "默认歌单 · 使用备用列表";
+		renderSourceView();
+	}
+	async function syncDefaultPlaylist() {
+		const source = config.dataset.defaultPlaylist;
+		if (!source || defaultSynced || defaultRequest) return;
+		const request = new AbortController();
+		defaultRequest = request;
+		panel.dataset.defaultSync = "pending";
+		defaultSourceNote = "默认歌单 · 正在同步网易云…";
+		renderSourceView();
+		try {
+			const id = parsePlaylistInput(source, "netease");
+			const nextTracks = await loadMetingPlaylist(
+				{ server: "netease", id },
+				request.signal,
+			);
+			if (request.signal.aborted || defaultRequest !== request) return;
+			curatedTracks = nextTracks;
+			defaultSynced = true;
+			panel.dataset.defaultSync = "synced";
+			defaultSourceNote = "默认歌单 · 已自动同步网易云";
+			if (sourceKind === "curated") {
+				let current = tracks[index];
+				let nextIndex = nextTracks.findIndex(
+					(track) => songIdentity(track.url) === songIdentity(current.url),
+				);
+				if (version === 0 && savedIdentity) {
+					const restoredIndex = nextTracks.findIndex(
+						(track) => songIdentity(track.url) === savedIdentity,
+					);
+					if (restoredIndex >= 0) {
+						nextIndex = restoredIndex;
+						current = nextTracks[restoredIndex];
+						resumeTime =
+							typeof saved.time === "number" && Number.isFinite(saved.time)
+								? Math.max(0, saved.time)
+								: 0;
+					}
+				}
+				const keepCurrent =
+					assetTrack === current ||
+					intent ||
+					!!audio.getAttribute("src") ||
+					resumeTime > 0;
+				tracks = [...nextTracks];
+				if (keepCurrent) {
+					// Preserve the active object as well as audio/lyric requests and progress.
+					if (nextIndex < 0) nextIndex = tracks.push(current) - 1;
+					else tracks[nextIndex] = current;
+				} else {
+					audioSourceIndex = 0;
+					resetAssets();
+				}
+				index = Math.max(0, nextIndex);
+				const query = trackSearch.value;
+				renderPlaylist();
+				trackSearch.value = query;
+				filterQueue();
+				renderTrack();
+				renderProgress();
+				renderPlayback();
+				save();
+			}
+		} catch {
+			if (request.signal.aborted || defaultRequest !== request) return;
+			panel.dataset.defaultSync = "fallback";
+			defaultSourceNote = "默认歌单 · 同步暂不可用，使用备用列表";
+		} finally {
+			if (defaultRequest === request) {
+				defaultRequest = undefined;
+				renderSourceView();
+			}
+		}
 	}
 	find("[data-music-online]").addEventListener("click", () => {
 		sourceView = "online";
@@ -1080,6 +1168,7 @@ export function initializeJournalMusic() {
 				curatedSource.title,
 				curatedSource.href,
 			);
+		void syncDefaultPlaylist();
 	});
 	find("[data-music-cancel]").addEventListener("click", () => {
 		cancelSource();
@@ -1106,6 +1195,7 @@ export function initializeJournalMusic() {
 			return;
 		}
 		playlistInput.removeAttribute("aria-invalid");
+		cancelDefaultSync();
 		const request = new AbortController();
 		sourceRequest = request;
 		sourceBusy(true);
@@ -1525,4 +1615,5 @@ export function initializeJournalMusic() {
 		window.addEventListener("keydown", retryAutoplay, { capture: true });
 		void play(true);
 	}
+	void syncDefaultPlaylist();
 }

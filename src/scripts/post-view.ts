@@ -1,10 +1,13 @@
 export const POST_VIEW_KEY = "anxiu-post-view-v1";
-export type PostView = "cards" | "compact";
+export type PostView = "cards" | "list" | "compact";
+export function normalizePostView(value: unknown): PostView {
+	return value === "list" || value === "compact" ? value : "cards";
+}
 const initialized = new WeakSet<HTMLElement>();
 
 export function readPostView(storage: Pick<Storage, "getItem">): PostView {
 	try {
-		return storage.getItem(POST_VIEW_KEY) === "compact" ? "compact" : "cards";
+		return normalizePostView(storage.getItem(POST_VIEW_KEY));
 	} catch {
 		return "cards";
 	}
@@ -32,7 +35,7 @@ export function initializePostView() {
 	for (const radio of radios)
 		radio.addEventListener("change", () => {
 			if (!radio.checked) return;
-			const view = radio.value === "compact" ? "compact" : "cards";
+			const view = normalizePostView(radio.value);
 			apply(view);
 			try {
 				localStorage.setItem(POST_VIEW_KEY, view);

@@ -8,7 +8,7 @@ export const toolCategories = [
 export const tools = [
 	{
 		id: "hid",
-		title: "WebHID 调试工具",
+		title: "HID 指令调试工具",
 		category: "online",
 		icon: "usb",
 		description: "选择设备、发送指令并观察回包。",
@@ -95,3 +95,8 @@ export const projectNotes = [
 		text: "GlassBoard Windows Dock 桌面 分组 排序 组件 维护 .NET",
 	},
 ];
+
+export const toolNavigationLinks = [
+  ["HID 指令调试工具", "/tools/hid/", "组帧、发送指令与回包解析"],
+  ["全部工具", "/tools/", "查看在线工具、脚本与应用"],
+] as const;
