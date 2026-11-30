@@ -746,6 +746,7 @@ const settle = async () => {
   let calls=0;
   const s=syncedSetup(async(url)=>{calls++;assert.equal(new URL(url).searchParams.get('id'),'18638530828');return response(remote);});
   assert.equal(calls,2,'both default playlist endpoints are requested without opening settings');
+  assert.match(s.get('[data-music-status]').textContent,/点击播放/,'a playable fallback must not be described as perpetually loading');
   await flush();
   assert.equal(s.get('[data-music-title]').textContent,'New song');
   assert.equal(s.get('[data-music-count]').textContent,'1 首');
@@ -754,6 +755,7 @@ const settle = async () => {
   assert.equal(s.audio.playCalls,0,'sync never starts playback');
   assert.equal(s.audio.src,'');
   assert.equal(s.panel.dataset.defaultSync,'synced');
+  assert.match(s.get('[data-music-status]').textContent,/已同步/,'successful synchronization leaves a ready state');
   s.init();s.changePage(true);s.changePage(false);await flush();assert.equal(calls,2,'persistent navigation does not duplicate sync');
   s.setFetch(async()=>response([{title:'Personal',url:'https://example.com/personal.mp3'}]));
   s.get('#music-playlist-input').value='123';s.get('#music-online-form').emit('submit');await flush();
@@ -765,6 +767,7 @@ const settle = async () => {
  {
   const s=syncedSetup(async()=>({ok:true,text:async()=>'[]'}));await flush();
   assert.equal(s.panel.dataset.defaultSync,'fallback');
+  assert.match(s.get('[data-music-status]').textContent,/备用/,'failed synchronization explains the available fallback');
   assert.equal(s.get('[data-music-title]').textContent,'A');assert.equal(s.get('[data-music-count]').textContent,'2 首');
   s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.paused,false,'fallback remains playable');
   s.get('[data-music-toggle]').emit('click');
@@ -791,6 +794,7 @@ const settle = async () => {
   resolve(response(reordered));await flush();
   assert.equal(s.audio.src,src,'auth refresh must not replace active audio');assert.equal(s.audio.currentTime,37);assert.equal(s.audio.paused,false);assert.equal(s.audio.playCalls,calls);
   assert.equal(s.get('[data-music-title]').textContent,'A');assert.equal(s.saved().index,1,'selection follows song ID after reorder');
+  assert.match(s.get('[data-music-status]').textContent,/正在播放/,'background sync must not overwrite active playback status');
   assert.equal(s.get('#music-track-search').value,'A','background refresh retains queue search');
   assert.equal(s.get('[data-music-lyric-preview]').textContent,'Next A');
   s.get('[data-music-next]').emit('click');await flush();assert.equal(s.get('[data-music-title]').textContent,'B');

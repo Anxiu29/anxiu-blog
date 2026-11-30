@@ -1127,12 +1127,15 @@ export function initializeJournalMusic() {
 				renderTrack();
 				renderProgress();
 				renderPlayback();
+				if (!keepCurrent) message("歌单已同步，点击播放开始听。");
 				save();
 			}
 		} catch {
 			if (request.signal.aborted || defaultRequest !== request) return;
 			panel.dataset.defaultSync = "fallback";
 			defaultSourceNote = "默认歌单 · 同步暂不可用，使用备用列表";
+			if (sourceKind === "curated" && version === 0 && !intent)
+				message("暂时无法同步歌单，可先播放备用列表。");
 		} finally {
 			if (defaultRequest === request) {
 				defaultRequest = undefined;
@@ -1603,6 +1606,7 @@ export function initializeJournalMusic() {
 	renderRepeat();
 	renderPlayback();
 	if (resumeTime > 0) message("已记住上次进度，点击播放继续听。");
+	else message("点击播放，开始听歌。");
 	if (autoplayEnabled) {
 		panel.dataset.autoplay = "attempting";
 		window.addEventListener("click", retryAutoplay, { capture: true });
