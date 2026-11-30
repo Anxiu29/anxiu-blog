@@ -1,0 +1,24 @@
+/* Article information belongs to its title, following the hero hierarchy seen on
+   liuyuyang.net/article/2292 and the grouped metadata on Firefly / Seasir posts.
+   The markup and styling here are implemented for this blog. */
+.hyde-shell .site-banner.article-banner:before { background: linear-gradient(180deg,#10263899,#1026388c 68%,#10263826); }
+.hyde-shell .article-hero-info { margin-top: 15px; text-shadow: 0 1px 5px #071a32b3; }
+.hyde-shell .article-hero-meta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; color: #f2f7fc; font-size: 14px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.hyde-shell .article-hero-meta > :is(a,span) { white-space: nowrap; }
+.hyde-shell .article-hero-author { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; color: #fff; font-weight: 600; }
+.hyde-shell .article-hero-author img { display: block; width: 24px; height: 24px; border: 1px solid #ffffff99; border-radius: 50%; object-fit: cover; }
+.hyde-shell .article-hero-date { display: inline-flex; align-items: center; gap: 6px; }
+.hyde-shell .article-hero-date svg { width: 15px; height: 15px; opacity: .9; }
+.hyde-shell .article-hero-separator { padding-inline: 7px; opacity: .65; }
+.hyde-shell .article-hero-taxonomy { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin-top: 9px; font-size: 13px; line-height: 1.7; }
+.hyde-shell .article-hero-taxonomy nav { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 13px; }
+.hyde-shell .article-hero-taxonomy a { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: #f2f7fc; text-decoration: none; }
+.hyde-shell .article-hero-taxonomy a > span { opacity: .65; }
+.hyde-shell .article-hero-taxonomy svg { width: 15px; height: 15px; opacity: .85; }
+.hyde-shell .article-hero-info a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.hyde-shell .article-column > .article-project-cover:first-of-type { margin-top: 0; }
+@media(max-width:600px) {
+  .hyde-shell .article-hero-info { margin-top: 12px; }
+  .hyde-shell .article-hero-meta { gap: 6px 12px; font-size: 12px; }
+  .hyde-shell .article-hero-taxonomy { gap: 5px 13px; margin-top: 8px; font-size: 12px; }
+}

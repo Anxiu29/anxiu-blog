@@ -66,17 +66,11 @@ const related =
 		? await getRelatedPosts(entry, 2)
 		: [];
 ---
-<JournalLayout title={entry.data.title} description={entry.data.description} noindex={entry.data.templateDemo || !!entry.data.password} article image={media?.src} imageAlt={media?.caption}>
+<JournalLayout title={entry.data.title} description={entry.data.description} noindex={entry.data.templateDemo || !!entry.data.password} article articleInfo={{published:date,updated:modified,count:stats.count,minutes:stats.minutes,category:entry.data.category,tags:entry.data.tags,templateDemo:entry.data.templateDemo}} image={media?.src} imageAlt={media?.caption}>
   <KatexManager slot="head"/>
   {!entry.data.password && <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, "\\u003c")} />}
   <div class="article-layout"><LeftSidebar/>
     <article class="article-column">
-      <nav class="article-breadcrumb" aria-label="面包屑"><a href="/">首页</a><span aria-hidden="true">/</span><a href="/archive/">文章</a>{entry.data.category&&<><span aria-hidden="true">/</span><a href={'/archive/?category='+encodeURIComponent(entry.data.category)}>{entry.data.category}</a></>}</nav>
-      <header class="article-header">
-        <div class="article-meta">{entry.data.templateDemo?<span>原主题模板示例</span>:<><span>安秀</span><span aria-hidden="true">·</span><time datetime={date}>{date.replaceAll('-','.')}</time>{modified && modified !== date && <span>更新于 <time datetime={modified}>{modified.replaceAll('-', '.')}</time></span>}</>}</div>
-        <p class="article-byline">共 {stats.count.toLocaleString()} 字 · 约 {stats.minutes} 分钟读完</p>
-        {!entry.data.templateDemo&&entry.data.tags.length>0&&<nav class="article-tags" aria-label="文章标签">{entry.data.tags.map(tag=><a href={'/archive/?tag='+encodeURIComponent(tag)}># {tag}</a>)}</nav>}
-      </header>
       {!entry.data.templateDemo&&!entry.data.password&&<ReadingState/>}
       {media&&(media.frontmatter||!entry.id.startsWith('fog-town-nightwalk'))&&<figure class:list={["article-project-cover", {"full-size-cover": media.fullSize}]} style={media.position ? `--post-image-position: ${media.position}` : undefined}><JournalImage media={media} alt={media.caption} loading="eager" priority sizes="(min-width:1351px) 912px, (min-width:1051px) 70vw, 100vw"/><figcaption>{media.caption}</figcaption></figure>}
       {!entry.data.password&&(entry.data.readingGuide || entry.data.description)&&<section class="article-guide" aria-label="文章导读"><span><Icon name="book"/>{entry.data.readingGuide ? '开始之前' : '文章导读'}</span>{entry.data.readingGuide ? <dl class="reading-guide-facts"><div><dt>适合谁</dt><dd>{entry.data.readingGuide.audience}</dd></div><div><dt>先准备</dt><dd><ul>{entry.data.readingGuide.preparation.map(item => <li>{item}</li>)}</ul></dd></div><div><dt>读完以后</dt><dd>{entry.data.readingGuide.outcome}</dd></div></dl> : <p>{entry.data.description}</p>}</section>}

@@ -1,0 +1,24 @@
+---
+import { profileConfig } from "@/config/profileConfig";
+import type { ArticleMetaData } from "@/types/article-meta";
+import Icon from "./Icon.astro";
+import "@/styles/journal-article-meta.css";
+interface Props { info: ArticleMetaData; }
+const { info } = Astro.props;
+const published = info.published.replaceAll('-', '.');
+const updated = info.updated?.replaceAll('-', '.');
+---
+<div class="article-hero-info">
+  <div class="article-hero-meta">
+    {info.templateDemo?<span>原主题模板示例</span>:<>
+      <a class="article-hero-author" href="/about/" aria-label="关于作者安秀"><img src={profileConfig.avatar} width="24" height="24" alt="" decoding="async"/><span>安秀</span></a>
+      <span class="article-hero-date"><Icon name="calendar"/><time datetime={info.published} aria-label={'发布于 '+published}>{published}</time></span>
+      {info.updated&&info.updated!==info.published&&<span>更新于 <time datetime={info.updated}>{updated}</time></span>}
+    </>}
+    <span>{info.count.toLocaleString()} 字<span class="article-hero-separator" aria-hidden="true">·</span>约 {info.minutes} 分钟</span>
+  </div>
+  {!info.templateDemo&&(info.category||info.tags.length>0)&&<div class="article-hero-taxonomy">
+    {info.category&&!info.tags.includes(info.category)&&<a class="article-hero-category" href={'/archive/?category='+encodeURIComponent(info.category)}><Icon name="folder"/>{info.category}</a>}
+    {info.tags.length>0&&<nav aria-label="文章标签">{info.tags.map(tag=><a href={'/archive/?tag='+encodeURIComponent(tag)}><span aria-hidden="true">#</span>{tag}</a>)}</nav>}
+  </div>}
+</div>
