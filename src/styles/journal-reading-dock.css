@@ -1,0 +1,31 @@
+/* Reading controls follow the existing blue editorial palette and quiet motion. */
+.hyde-shell .article-layout > .article-toc > nav { max-height: calc(100dvh - 360px); }
+.hyde-shell .article-toc:has(> nav[hidden]):not(:has(.reading-dock)) { display: none; }
+.hyde-shell .site-main .article-toc .reading-dock { margin-top: 16px; padding: 16px; }
+.hyde-shell .reading-dock-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.hyde-shell .reading-dock .reading-dock-heading h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.hyde-shell .reading-dock .reading-percent { margin: 0; color: var(--muted); font: 12px/1.5 ui-monospace,monospace; font-variant-numeric: tabular-nums; }
+.hyde-shell .reading-dock .reading-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 0; margin: 0; border: 0; font-size: 13px; }
+.hyde-shell .reading-dock .reading-size-row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--muted); }
+.hyde-shell .reading-dock .reading-tools select { min-width: 76px; min-height: 36px; font-size: 13px; }
+.hyde-shell .reading-dock .reading-tools button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; width: 100%; min-height: 36px; margin: 0; padding: 7px 5px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); background: color-mix(in srgb,var(--panel) 66%,transparent); font: inherit; font-size: 12px; white-space: nowrap; }
+.hyde-shell .reading-dock .reading-tools button:hover { background: var(--soft); border-color: color-mix(in srgb,var(--accent) 45%,var(--line)); }
+.hyde-shell .reading-dock #copy-article-link { grid-column: 1 / -1; }
+.hyde-shell .reading-dock .reading-tools button svg { flex: none; width: 14px; height: 14px; }
+.hyde-shell .reading-dock .reading-tools :is(.saved-article-status,.reading-copy-status) { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.hyde-shell .reading-dock .reading-tools :is(.saved-article-status,.reading-copy-status):empty { display: none; }
+.hyde-shell .reading-dock .article-share-fallback { min-width: 0; margin-top: 12px; font-size: 12px; }
+.hyde-shell .reading-dock .article-share-fallback input { width: 100%; min-width: 0; margin-top: 7px; padding: 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); color: var(--ink); font: inherit; }
+.hyde-shell .reading-dock-toggle { display: none; }
+@media(max-width:1050px) {
+  .hyde-shell .site-main .article-layout > .article-toc:has(.reading-dock) { display: contents; }
+  .hyde-shell .article-layout > .article-toc > nav { display: none; }
+  .hyde-shell .site-main .article-toc .reading-dock { position: fixed; right: 16px; bottom: max(86px,calc(env(safe-area-inset-bottom) + 72px)); z-index: 45; display: grid; justify-items: end; gap: 10px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .hyde-shell .reading-dock-panel { display: none; width: min(310px,calc(100vw - 32px)); max-height: min(65dvh,500px); overflow: auto; overscroll-behavior: contain; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 6px 30px #16324a24; }
+  .hyde-shell .reading-dock[data-open="true"] .reading-dock-panel { display: block; }
+  .hyde-shell .reading-dock-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--accent); box-shadow: var(--shell-shadow); font: inherit; font-size: 13px; cursor: pointer; }
+  .hyde-shell .reading-dock-toggle svg { width: 17px; height: 17px; }
+  .hyde-shell .reading-dock .reading-tools :is(button,select) { min-height: 44px; }
+}
+.hyde-shell.reading-focus .site-main .article-layout > .article-toc { display: none; }
+@media print { .hyde-shell .reading-dock { display: none !important; } }

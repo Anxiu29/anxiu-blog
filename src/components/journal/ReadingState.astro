@@ -1,0 +1,9 @@
+---
+// Keep persistent reading state and the focus exit outside the hidden sidebar.
+---
+<div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+<div class="reading-resume" data-reading-resume hidden>
+  <div><p>上次读到 <strong data-resume-percent></strong></p><small>进度仅保存在这个浏览器</small></div>
+  <div class="reading-resume-actions"><button type="button" data-resume-continue>继续阅读 <span aria-hidden="true">→</span></button><button type="button" data-resume-clear>清除记录</button></div>
+</div>
+<button type="button" id="exit-reading-focus" class="reading-exit" hidden>退出专注 <span aria-hidden="true">Esc</span></button>

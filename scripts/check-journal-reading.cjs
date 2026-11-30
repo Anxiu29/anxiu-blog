@@ -59,7 +59,7 @@ function fixture() {
     };
   }
   const nodes = {};
-  for(const selector of ['.reading-tools', '.article-body', '#reading-size', '#reading-progress-fill', '#reading-percent', '#toggle-reading-focus', '#exit-reading-focus', '.article-column']) nodes[selector] = element();
+  for(const selector of ['.reading-tools', '.article-body', '#reading-size', '#reading-progress-fill', '#reading-percent', '#toggle-reading-focus', '#exit-reading-focus', '.article-column', '[data-reading-dock]', '[data-reading-dock-toggle]']) nodes[selector] = element();
   const toc = element();
   const region = element();
   let headings = [];
@@ -217,4 +217,17 @@ test('article share keeps manual copy available without system share or clipboar
   assert.equal(f.address.selected,true);
   assert.equal(f.copy.disabled,false);
   assert.match(f.status.textContent,/手动复制/);
+});
+
+
+test('reading dock opens once and Escape closes it with focus returned to its trigger', async () => {
+ const f=fixture(); f.api.initializeReadingTools(); f.api.initializeReadingTools();
+ const dock=f.nodes['[data-reading-dock]'], trigger=f.nodes['[data-reading-dock-toggle]'];
+ assert.equal(dock.dataset.open,'false');
+ await trigger.emit('click');
+ assert.equal(dock.dataset.open,'true'); assert.equal(trigger.attrs['aria-expanded'],'true');
+ await f.doc.emit('keydown',{key:'Escape',defaultPrevented:false,preventDefault(){}});
+ assert.equal(dock.dataset.open,'false'); assert.equal(trigger.attrs['aria-expanded'],'false');
+ assert.equal(f.doc.activeElement,trigger);
+ await trigger.emit('click'); assert.equal(dock.dataset.open,'true','navigation must not duplicate toggle bindings');
 });

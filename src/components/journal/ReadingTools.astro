@@ -1,33 +1,30 @@
 ---
 import Icon from "./Icon.astro";
 import "@/styles/journal-reading-completion.css";
-
-interface Props {
-	url: string;
-}
+import "@/styles/journal-reading-dock.css";
+interface Props { url: string; }
 const { url } = Astro.props;
 ---
-<div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
-<div data-share-widget>
-  <div class="reading-tools" aria-label="阅读工具">
-    <div><label for="reading-size">字号</label><select id="reading-size"><option value="default">标准</option><option value="large">稍大</option><option value="xlarge">大字</option></select></div>
-    <span class="reading-percent" id="reading-percent" aria-label="正文阅读进度">0%</span>
-    <button type="button" id="toggle-reading-focus" aria-pressed="false">专注阅读</button>
-    <button id="copy-article-link" type="button" data-article-share data-url={url}>复制链接 <Icon name="arrow"/></button>
-    <button type="button" data-save-article={new URL(url).pathname} aria-pressed="false"><Icon name="book"/><span data-save-label>收藏文章</span></button>
-    <span class="saved-article-status" data-save-status role="status" aria-live="polite"></span>
-    <span id="article-copy-status" class="reading-copy-status" data-share-status role="status" aria-live="polite"></span>
+<section class="j-card reading-dock" data-reading-dock data-open="false" aria-label="阅读设置">
+  <div class="reading-dock-panel" id="reading-dock-panel">
+    <div class="reading-dock-heading"><h2>阅读设置</h2><span class="reading-percent" id="reading-percent" aria-label="正文阅读进度">0%</span></div>
+    <div data-share-widget>
+      <div class="reading-tools" aria-label="阅读工具">
+        <div class="reading-size-row"><label for="reading-size">正文字号</label><select id="reading-size"><option value="default">标准</option><option value="large">稍大</option><option value="xlarge">大字</option></select></div>
+        <button type="button" id="toggle-reading-focus" aria-pressed="false">专注阅读</button>
+        <button type="button" data-save-article={new URL(url).pathname} aria-pressed="false"><Icon name="book"/><span data-save-label>收藏文章</span></button>
+        <button id="copy-article-link" type="button" data-article-share data-url={url}>复制链接 <Icon name="arrow"/></button>
+        <span class="saved-article-status" data-save-status role="status" aria-live="polite"></span>
+        <span id="article-copy-status" class="reading-copy-status" data-share-status role="status" aria-live="polite"></span>
+      </div>
+      <div id="article-share-fallback" class="article-share-fallback" data-share-fallback hidden>
+        <label for="article-share-url">复制下方文章地址</label><input id="article-share-url" data-share-address value={url} readonly/>
+        <button type="button" data-share-dismiss>收起地址</button>
+      </div>
+    </div>
   </div>
-  <div id="article-share-fallback" class="article-share-fallback" data-share-fallback hidden>
-    <label for="article-share-url">复制下方文章地址</label><input id="article-share-url" data-share-address value={url} readonly/>
-    <button type="button" data-share-dismiss>收起地址</button>
-  </div>
-</div>
-<div class="reading-resume" data-reading-resume hidden>
-  <div><p>上次读到 <strong data-resume-percent></strong></p><small>进度仅保存在这个浏览器</small></div>
-  <div class="reading-resume-actions"><button type="button" data-resume-continue>继续阅读 <span aria-hidden="true">→</span></button><button type="button" data-resume-clear>清除记录</button></div>
-</div>
-<button type="button" id="exit-reading-focus" class="reading-exit" hidden>退出专注 <span aria-hidden="true">Esc</span></button>
+  <button type="button" class="reading-dock-toggle" data-reading-dock-toggle aria-expanded="false" aria-controls="reading-dock-panel"><Icon name="book"/>阅读设置</button>
+</section>
 <script>
 import { initializeReadingResume } from "@/scripts/reading-resume";
 import { initializeArticleSharing, initializeReadingTools } from "@/scripts/journal-reading";

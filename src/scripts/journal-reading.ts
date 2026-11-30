@@ -128,6 +128,16 @@ export function initializeReadingTools() {
 	if (!tools || !foundBody || readingInitialized.has(tools)) return;
 	const body = foundBody;
 	readingInitialized.add(tools);
+	const dock = document.querySelector<HTMLElement>("[data-reading-dock]");
+	const dockToggle = document.querySelector<HTMLButtonElement>("[data-reading-dock-toggle]");
+	function setDockOpen(open: boolean, returnFocus = false) {
+		if (!dock || !dockToggle) return;
+		dock.dataset.open = String(open);
+		dockToggle.setAttribute("aria-expanded", String(open));
+		if (returnFocus) dockToggle.focus({ preventScroll: true });
+	}
+	setDockOpen(false);
+	dockToggle?.addEventListener("click", () => setDockOpen(dock?.dataset.open !== "true"));
 	const size = document.querySelector<HTMLSelectElement>("#reading-size");
 	const fill = document.querySelector<HTMLElement>("#reading-progress-fill");
 	const percent = document.querySelector<HTMLElement>("#reading-percent");
@@ -182,7 +192,8 @@ export function initializeReadingTools() {
 		toggle?.setAttribute("aria-pressed", String(active));
 		if (toggle) toggle.textContent = active ? "退出专注" : "专注阅读";
 		if (exit) exit.hidden = !active;
-		if (!active) toggle?.focus({ preventScroll: true });
+		if (active) exit?.focus({ preventScroll: true });
+		else toggle?.focus({ preventScroll: true });
 		schedule();
 	}
 	toggle?.addEventListener("click", () =>
@@ -200,6 +211,11 @@ export function initializeReadingTools() {
 		) {
 			event.preventDefault();
 			setFocus(false);
+			return;
+		}
+		if (event.key === "Escape" && !event.defaultPrevented && dock?.dataset.open === "true" && !document.querySelector("dialog[open], :popover-open")) {
+			event.preventDefault();
+			setDockOpen(false, true);
 		}
 	};
 	document.addEventListener("keydown", onKeydown);

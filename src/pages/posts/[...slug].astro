@@ -10,6 +10,7 @@ import JournalImage from "@/components/journal/JournalImage.astro";
 import LeftSidebar from "@/components/journal/LeftSidebar.astro";
 import PostList from "@/components/journal/PostList.astro";
 import ReadingTools from "@/components/journal/ReadingTools.astro";
+import ReadingState from "@/components/journal/ReadingState.astro";
 import SeriesNavigation from "@/components/journal/SeriesNavigation.astro";
 import SeriesOverview from "@/components/journal/SeriesOverview.astro";
 import { siteConfig } from "@/config/siteConfig";
@@ -76,7 +77,7 @@ const related =
         <p class="article-byline">共 {stats.count.toLocaleString()} 字 · 约 {stats.minutes} 分钟读完</p>
         {!entry.data.templateDemo&&entry.data.tags.length>0&&<nav class="article-tags" aria-label="文章标签">{entry.data.tags.map(tag=><a href={'/archive/?tag='+encodeURIComponent(tag)}># {tag}</a>)}</nav>}
       </header>
-      {!entry.data.templateDemo&&!entry.data.password&&<ReadingTools url={new URL(Astro.url.pathname,siteConfig.site_url).href}/>}
+      {!entry.data.templateDemo&&!entry.data.password&&<ReadingState/>}
       {media&&(media.frontmatter||!entry.id.startsWith('fog-town-nightwalk'))&&<figure class:list={["article-project-cover", {"full-size-cover": media.fullSize}]} style={media.position ? `--post-image-position: ${media.position}` : undefined}><JournalImage media={media} alt={media.caption} loading="eager" priority sizes="(min-width:1351px) 912px, (min-width:1051px) 70vw, 100vw"/><figcaption>{media.caption}</figcaption></figure>}
       {!entry.data.password&&(entry.data.readingGuide || entry.data.description)&&<section class="article-guide" aria-label="文章导读"><span><Icon name="book"/>{entry.data.readingGuide ? '开始之前' : '文章导读'}</span>{entry.data.readingGuide ? <dl class="reading-guide-facts"><div><dt>适合谁</dt><dd>{entry.data.readingGuide.audience}</dd></div><div><dt>先准备</dt><dd><ul>{entry.data.readingGuide.preparation.map(item => <li>{item}</li>)}</ul></dd></div><div><dt>读完以后</dt><dd>{entry.data.readingGuide.outcome}</dd></div></dl> : <p>{entry.data.description}</p>}</section>}
       {topic&&<SeriesOverview entryId={entry.id}/>}
@@ -90,7 +91,10 @@ const related =
       {related.length>0&&<section class="related-posts" aria-labelledby="related-heading"><div class="section-heading"><h2 id="related-heading">接着读</h2><a href="/archive/">全部文章 →</a></div><PostList posts={related} showCovers={false}/></section>}
       {entry.data.comment&&<Comment post={entry}/>}
     </article>
-    {(toc.length>0||entry.data.password)&&<aside class="article-toc" data-toc-region hidden={!!entry.data.password}><nav aria-label="本文目录"><h2>本文目录</h2><div data-toc-items>{toc.map(h=><a class:list={{nested:h.depth===3}} href={'#'+h.slug} data-toc-link>{h.text}</a>)}</div></nav><div class="article-author"><strong>安秀</strong><p>前端开发与设备联调</p><a href="/about/">关于作者 →</a></div></aside>}
+    {(toc.length>0||entry.data.password||!entry.data.templateDemo)&&<aside class="article-toc" aria-label="文章阅读辅助">
+      {(toc.length>0||entry.data.password)&&<nav aria-label="本文目录" data-toc-region hidden={!!entry.data.password}><h2>本文目录</h2><div data-toc-items>{toc.map(h=><a class:list={{nested:h.depth===3}} href={'#'+h.slug} data-toc-link>{h.text}</a>)}</div></nav>}
+      {!entry.data.templateDemo&&!entry.data.password&&<ReadingTools url={new URL(Astro.url.pathname,siteConfig.site_url).href}/>}
+    </aside>}
   </div>
 <ImageViewer/>
 </JournalLayout>
