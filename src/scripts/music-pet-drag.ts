@@ -37,6 +37,7 @@ export function initializeMusicPetDrag() {
 
 	function setControls(open: boolean) {
 		pet.dataset.controlsOpen = String(open);
+		updatePanels();
 		menu?.setAttribute("aria-expanded", String(open));
 		menu?.setAttribute(
 			"aria-label",
@@ -57,24 +58,79 @@ export function initializeMusicPetDrag() {
 		?.addEventListener("click", () => setControls(false));
 
 	function bounds() {
-		const rect = pet.getBoundingClientRect();
-		if (rect.width <= 0 || rect.height <= 0) return;
+		const container = pet.getBoundingClientRect();
+		const body = handle.getBoundingClientRect();
+		if (body.width <= 0 || body.height <= 0) return;
 		const width = document.documentElement?.clientWidth || window.innerWidth;
 		const height = window.innerHeight;
-		const minX = Math.min(12, Math.max(0, width - rect.width));
-		const minY = Math.min(12, Math.max(0, height - rect.height));
+		const offsetX = body.left - container.left;
+		const offsetY = body.top - container.top;
+		const minX = Math.min(12, Math.max(0, width - body.width)) - offsetX;
+		const minY = Math.min(12, Math.max(0, height - body.height)) - offsetY;
 		return {
 			minX,
 			minY,
-			maxX: Math.max(minX, width - rect.width - 12),
-			maxY: Math.max(minY, height - rect.height - 12),
+			maxX: Math.max(minX, width - body.width - 12 - offsetX),
+			maxY: Math.max(minY, height - body.height - 12 - offsetY),
 		};
+	}
+	function updatePanels() {
+		const container = pet.getBoundingClientRect();
+		const body = handle.getBoundingClientRect();
+		if (body.width <= 0 || body.height <= 0) return;
+		const width = document.documentElement?.clientWidth || window.innerWidth;
+		const height = window.innerHeight;
+		const panels = [
+			[pet.querySelector<HTMLElement>(".pet-hover-tools"), "tools"],
+			[pet.querySelector<HTMLElement>(".pet-lyrics-space"), "lyrics"],
+		] as const;
+		for (const [panel, name] of panels) {
+			if (!panel) continue;
+			const size = panel.getBoundingClientRect();
+			const below = height - 12 - (body.top + body.height);
+			const above = body.top - 12;
+			const flip = below < size.height + 8 && above > below;
+			const left = Math.max(
+				12,
+				Math.min(
+					Math.max(12, width - size.width - 12),
+					body.left + (body.width - size.width) / 2,
+				),
+			);
+			const top = Math.max(
+				12,
+				Math.min(
+					Math.max(12, height - size.height - 12),
+					flip ? body.top - size.height - 8 : body.top + body.height + 8,
+				),
+			);
+			pet.dataset[name + "Side"] = flip ? "above" : "below";
+			pet.style.setProperty(
+				"--pet-" + name + "-left",
+				left - container.left + "px",
+			);
+			pet.style.setProperty(
+				"--pet-" + name + "-top",
+				top - container.top + "px",
+			);
+			if (name === "tools")
+				pet.style.setProperty(
+					"--pet-tools-bridge-top",
+					body.top - container.top + (flip ? -16 : body.height) + "px",
+				);
+		}
+		const menuLeft = Math.max(
+			12,
+			Math.min(Math.max(12, width - 44 - 12), body.left + body.width - 14),
+		);
+		pet.style.setProperty("--pet-menu-left", menuLeft - container.left + "px");
 	}
 	function render(next: PetPosition) {
 		pet.style.setProperty("left", next.x + "px");
 		pet.style.setProperty("top", next.y + "px");
 		pet.style.setProperty("right", "auto");
 		pet.style.setProperty("bottom", "auto");
+		updatePanels();
 	}
 	// Store a proportion of the available travel, rather than old viewport pixels.
 	// A right/bottom position remains there after resize, zoom or a pet size change.
@@ -96,7 +152,10 @@ export function initializeMusicPetDrag() {
 		render({ x, y });
 	}
 	function reflow() {
-		if (!position) return;
+		if (!position) {
+			updatePanels();
+			return;
+		}
 		const area = bounds();
 		if (!area) return;
 		render({
@@ -117,6 +176,7 @@ export function initializeMusicPetDrag() {
 		position = undefined;
 		for (const property of ["left", "top", "right", "bottom"])
 			pet.style.removeProperty(property);
+		reflow();
 		try {
 			localStorage.removeItem(positionKey);
 			localStorage.removeItem(legacyPositionKey);
@@ -213,6 +273,7 @@ export function initializeMusicPetDrag() {
 			resetPosition();
 			dialog.close();
 		});
+	dialog?.addEventListener("close", reflow);
 	applyDisplay();
 
 	handle.addEventListener("pointerdown", (event: PointerEvent) => {
@@ -308,6 +369,16 @@ export function initializeMusicPetDrag() {
 	});
 	// Media-query dimensions and font scaling can change the pet without a
 	// window resize. Keep the same normalized anchor after that layout settles.
-	if (typeof ResizeObserver !== "undefined")
-		new ResizeObserver(reflow).observe(pet);
+	if (typeof ResizeObserver !== "undefined") {
+		const observer = new ResizeObserver(reflow);
+		observer.observe(pet);
+		// Modal scroll locks can change usable width without a window resize.
+		if (document.documentElement) observer.observe(document.documentElement);
+		for (const panel of [
+			pet.querySelector(".pet-hover-tools"),
+			pet.querySelector(".pet-lyrics-space"),
+		]) {
+			if (panel) observer.observe(panel);
+		}
+	}
 }

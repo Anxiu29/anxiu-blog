@@ -3,10 +3,11 @@
  --pet-base-width:166px; --pet-base-height:168px; --pet-shell-width:186px; --pet-font-size:12px;
  --pet-stage-width:calc(var(--pet-base-width) * var(--pet-scale,1));
  --pet-stage-height:calc(var(--pet-base-height) * var(--pet-scale,1));
+ --pet-overlay-width:min(calc(100vw - 24px),max(var(--pet-shell-width),calc(var(--pet-stage-width) + 20px),calc(var(--pet-shell-width) * var(--pet-lyric-scale,1))));
  display:none;
 }
 @media(min-width:901px) {
- .music-pet { --pet-accent:#86bce1; position:fixed; z-index:45; right:18px; bottom:max(18px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:center; width:min(calc(100vw - 24px),max(var(--pet-shell-width),calc(var(--pet-stage-width) + 20px),calc(var(--pet-shell-width) * var(--pet-lyric-scale,1)))); color:var(--ink); text-align:center; isolation:isolate; }
+ .music-pet { --pet-accent:#86bce1; position:fixed; z-index:45; right:18px; bottom:max(18px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:center; width:var(--pet-stage-width); color:var(--ink); text-align:center; isolation:isolate; }
  .pet-stage { position:relative; width:var(--pet-stage-width); height:var(--pet-stage-height); }
  .pet-xiaohei { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 5px 5px #1a2e3b0c); }
  .pet-tail { transform-origin:131px 162px; animation:pet-tail-sway 4.6s ease-in-out infinite; }
@@ -55,12 +56,12 @@
 
 .music-pet:focus-visible { outline:2px solid var(--pet-accent); outline-offset:5px; border-radius:20px; }
 
-/* Keep the companion anchored while tools and lyrics change visibility. */
+/* Only the character occupies the drag box. Floating panels stay within the viewport. */
 @media(min-width:901px) {
- .music-pet { height:calc(var(--pet-stage-height) + 156px); }
+ .music-pet { height:var(--pet-stage-height); }
  .pet-stage { flex:0 0 var(--pet-stage-height); }
- .pet-hover-tools { position:absolute; top:calc(var(--pet-stage-height) + 4px); left:0; }
- .pet-lyrics-space { position:absolute; top:calc(var(--pet-stage-height) + 4px); left:0; padding-top:0; }
+ .pet-hover-tools { position:absolute; width:var(--pet-overlay-width); top:var(--pet-tools-top,calc(var(--pet-stage-height) + 8px)); left:var(--pet-tools-left,calc((var(--pet-stage-width) - var(--pet-overlay-width)) / 2)); }
+ .pet-lyrics-space { position:absolute; width:var(--pet-overlay-width); top:var(--pet-lyrics-top,calc(var(--pet-stage-height) + 8px)); left:var(--pet-lyrics-left,calc((var(--pet-stage-width) - var(--pet-overlay-width)) / 2)); padding-top:0; }
  .music-pet:hover .pet-lyrics-space, .music-pet:focus-visible .pet-lyrics-space, .music-pet:has(:focus-visible) .pet-lyrics-space { visibility:hidden; pointer-events:none; }
 }
 
@@ -82,6 +83,10 @@
 }
 
 
+
+/* Bridge the small gap so moving from the cat to its controls keeps hover. */
+.music-pet::after { content:""; position:absolute; left:var(--pet-tools-left,0px); top:var(--pet-tools-bridge-top,var(--pet-stage-height)); width:var(--pet-overlay-width); height:16px; visibility:hidden; pointer-events:none; }
+.music-pet:hover::after,.music-pet:focus-visible::after,.music-pet:has(:focus-visible)::after,.music-pet[data-controls-open=true]::after { visibility:visible; pointer-events:auto; }
 /* Optical alignment of the four music buttons beneath Xiaohei. */
 .music-pet .pet-controls { translate: 12px 0; }
 
