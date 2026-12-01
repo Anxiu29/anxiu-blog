@@ -41,10 +41,22 @@ import "@/styles/music-pet.css";
    <button type="button" data-pet-action="next" aria-label="下一首" title="下一首"><Icon name="material-symbols:skip-next-rounded"/></button>
    <button type="button" class="pet-lyrics-toggle" data-pet-action="lyrics" aria-label="隐藏宠物下方歌词" aria-pressed="true" aria-controls="pet-lyric-line" title="显示 / 隐藏下方歌词">词</button>
   </div>
+  <button type="button" class="pet-size-toggle" data-pet-settings aria-haspopup="dialog" aria-controls="pet-settings-dialog"><Icon name="material-symbols:tune-rounded"/>大小</button>
   <p class="pet-status" data-pet-status role="status"></p>
  </div>
  <div class="pet-lyrics-space"><p id="pet-lyric-line" class="pet-lyric" data-pet-lyrics hidden><span data-pet-current></span><span data-pet-next hidden></span></p></div>
 </aside>
+
+<dialog class="pet-settings-dialog" id="pet-settings-dialog" data-pet-settings-dialog aria-labelledby="pet-settings-heading" data-pagefind-ignore>
+ <header><h2 id="pet-settings-heading">宠物与歌词</h2><button type="button" data-pet-settings-close aria-label="关闭宠物大小设置"><Icon name="material-symbols:close-rounded"/></button></header>
+ <div class="pet-settings-body">
+  <label for="pet-size"><span>小猫大小<output for="pet-size" data-pet-scale-value>100%</output></span><input id="pet-size" data-pet-scale type="range" min="60" max="160" step="10" value="100"/></label>
+  <label for="pet-lyric-size"><span>歌词大小<output for="pet-lyric-size" data-pet-lyric-scale-value>100%</output></span><input id="pet-lyric-size" data-pet-lyric-scale type="range" min="80" max="160" step="10" value="100"/></label>
+  <p>两项独立调整，自动记住你的选择。</p>
+ </div>
+ <footer><button type="button" data-pet-size-reset>恢复大小</button><button type="button" data-pet-position-reset>回到右下角</button></footer>
+</dialog>
+
 
 <script>
  import { initializeMusicPetDrag } from '@/scripts/music-pet-drag';

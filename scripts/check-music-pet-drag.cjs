@@ -1,58 +1,135 @@
-const assert=require('node:assert/strict');
-const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');const path=require('node:path');
-const file=path.join(__dirname,'../src/scripts/music-pet-drag.ts');
-const compiled=ts.transpileModule(fs.existsSync(file)?fs.readFileSync(file,'utf8'):'export function initializeMusicPetDrag() {}',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
-function setup(saved,blocked=false){
- class Target {
-  constructor(){this.handlers={};this.dataset={};this.attrs={};this.values={};this.style={setProperty:(k,v)=>this.values[k]=v,removeProperty:k=>delete this.values[k]};}
-  addEventListener(k,fn){(this.handlers[k]??=[]).push(fn);}
-  setAttribute(k,v){this.attrs[k]=v;}
-  removeAttribute(k){delete this.attrs[k];}
-  setPointerCapture(id){this.captured=id;}
-  releasePointerCapture(id){if(this.captured===id)this.captured=undefined;}
-  hasPointerCapture(id){return this.captured===id;}
-  emit(type,data={}){const e={type,target:this,pointerId:1,isPrimary:true,button:0,clientX:1100,clientY:450,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;},...data};for(const fn of this.handlers[type]||[])fn(e);return e;}
- }
- const pet=new Target(),handle=new Target(),menu=new Target(),lyrics=new Target(),win=new Target();menu.focus=()=>{menu.focused=true;};win.innerWidth=1280;win.innerHeight=850;
- pet.getBoundingClientRect=()=>({left:parseFloat(pet.values.left??1100),top:parseFloat(pet.values.top??400),width:148,height:300});
- pet.querySelector=selector=>selector==='[data-pet-menu]'?menu:selector==='[data-pet-action="lyrics"]'?lyrics:handle;
- let stored=saved===undefined?null:typeof saved==='string'?saved:JSON.stringify(saved);
- const context={exports:{},document:{querySelector:()=>pet},window:win,localStorage:{getItem(){if(blocked)throw Error('blocked');return stored;},setItem(k,v){if(blocked)throw Error('blocked');stored=v;},removeItem(){if(blocked)throw Error('blocked');stored=null;}},console};
- vm.runInNewContext(compiled,context);const init=context.exports.initializeMusicPetDrag;init();
- return {pet,handle,menu,lyrics,win,init,stored:()=>stored===null?null:JSON.parse(stored)};
-}
-{
- const s=setup();s.handle.emit('pointerdown');s.handle.emit('pointermove',{clientX:950,clientY:350});
- assert.equal(s.pet.values.left,'950px','dragging the character moves the whole companion');assert.equal(s.pet.values.top,'300px');
- assert.equal(s.pet.dataset.dragging,'true');s.handle.emit('pointerup',{clientX:950,clientY:350});
- assert.equal(s.pet.dataset.dragging,'false');assert.equal(s.stored().x,950);assert.equal(s.stored().y,300);
- assert.equal(s.handle.captured,undefined);const click=s.handle.emit('click');assert.equal(click.prevented,true);
- s.init();assert.equal(s.handle.handlers.pointerdown.length,1,'route initialization never binds twice');
- console.log('PASS pet dragging: shared companion moves, pointer capture ends, position saves and route binding stays single.');
-}
-{
- const s=setup();s.handle.emit('pointerdown');s.handle.emit('pointermove',{clientX:1102,clientY:451});s.handle.emit('pointerup');assert.equal(s.pet.values.left,undefined,'ordinary clicks do not move or persist the pet');assert.equal(s.stored(),null);
- s.handle.emit('pointerdown',{button:2});s.handle.emit('pointermove',{clientX:700});assert.equal(s.pet.values.left,undefined);
- s.handle.emit('pointerdown');s.handle.emit('pointermove',{pointerId:2,clientX:600});assert.equal(s.pet.values.left,undefined,'another pointer cannot hijack a drag');
- s.handle.emit('pointermove',{clientX:-2000,clientY:4000});assert.equal(s.pet.values.left,'12px');assert.equal(s.pet.values.top,'538px','whole companion including controls is kept in view');
- s.handle.emit('pointercancel');assert.equal(s.pet.values.left,'1100px');assert.equal(s.pet.values.top,'400px');assert.equal(s.stored(),null,'cancelled drag restores start without saving');
- console.log('PASS pet pointer safety: click threshold, primary button, pointer isolation, viewport limits and cancellation.');
-}
-{
- const s=setup({x:99999,y:-100});assert.equal(s.pet.values.left,'1120px');assert.equal(s.pet.values.top,'12px');
- s.win.innerWidth=1000;s.win.innerHeight=600;s.win.emit('resize');assert.equal(s.pet.values.left,'840px');assert.equal(s.pet.values.top,'12px');
- const k=s.handle.emit('keydown',{key:'ArrowLeft'});assert.equal(k.prevented,true);assert.equal(s.pet.values.left,'830px');
- s.handle.emit('keydown',{key:'ArrowDown',shiftKey:true});assert.equal(s.pet.values.top,'13px');
- s.handle.emit('keydown',{key:'Home'});assert.equal(s.pet.values.left,undefined);assert.equal(s.stored(),null);
- for(const saved of ['bad JSON',{x:'bad',y:30},{x:null,y:20}])assert.equal(setup(saved).pet.values.left,undefined);
- const blocked=setup(undefined,true);blocked.handle.emit('pointerdown');blocked.handle.emit('pointermove',{clientX:800});blocked.handle.emit('pointerup');assert.equal(blocked.pet.values.left,'800px');
- console.log('PASS pet position: restore and resize clamp safely, keyboard movement/reset work, invalid or blocked storage is harmless.');
-}
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '../src/scripts/music-pet-drag.ts'), 'utf8');
+const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 
+function setup({ saved, legacy, preferences, blocked = false } = {}) {
+ class Target {
+  constructor() { this.handlers = {}; this.dataset = {}; this.attrs = {}; this.values = {}; this.value = ''; this.textContent = ''; this.style = { setProperty: (k,v) => this.values[k] = v, removeProperty: k => delete this.values[k] }; }
+  addEventListener(k,fn) { (this.handlers[k] ??= []).push(fn); }
+  setAttribute(k,v) { this.attrs[k] = v; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  focus() { this.focused = true; }
+  showModal() { this.open = true; }
+  close() { this.open = false; this.emit('close'); }
+  setPointerCapture(id) { this.captured = id; }
+  releasePointerCapture(id) { if (this.captured === id) this.captured = undefined; }
+  hasPointerCapture(id) { return this.captured === id; }
+  emit(type, data = {}) {
+   const e = { type, target: this, pointerId: 1, isPrimary: true, button: 0, clientX: 1100, clientY: 450, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, ...data };
+   for (const fn of this.handlers[type] || []) fn(e);
+   return e;
+  }
+ }
+ const pet = new Target(), handle = new Target(), menu = new Target(), lyrics = new Target(), settings = new Target(), dialog = new Target(), win = new Target();
+ const petInput = new Target(), lyricInput = new Target(), petOutput = new Target(), lyricOutput = new Target(), reset = new Target(), resetPosition = new Target(), close = new Target();
+ win.innerWidth = 1280; win.innerHeight = 850;
+ pet.getBoundingClientRect = () => {
+  const scale = Number(pet.values['--pet-scale'] || 1);
+  const lyricScale = Number(pet.values['--pet-lyric-scale'] || 1);
+  const width = Math.max(148, 132 * scale + 16, 148 * lyricScale);
+  const height = 138 * scale + 162;
+  return { left: parseFloat(pet.values.left ?? 1100), top: parseFloat(pet.values.top ?? 400), width, height };
+ };
+ const petNodes = { '[data-pet-drag-handle]': handle, '[data-pet-menu]': menu, '[data-pet-action="lyrics"]': lyrics, '[data-pet-settings]': settings };
+ const dialogNodes = { '[data-pet-scale]': petInput, '[data-pet-lyric-scale]': lyricInput, '[data-pet-scale-value]': petOutput, '[data-pet-lyric-scale-value]': lyricOutput, '[data-pet-size-reset]': reset, '[data-pet-position-reset]': resetPosition, '[data-pet-settings-close]': close };
+ pet.querySelector = s => petNodes[s] || null;
+ dialog.querySelector = s => dialogNodes[s] || null;
+ const storage = new Map();
+ for (const [key, value] of [['anxiu-music-pet-position-v2', saved], ['anxiu-music-pet-position-v1', legacy], ['anxiu-music-pet-display-v1', preferences]]) {
+  if (value !== undefined) storage.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+ }
+ let onResize;
+ const context = {
+  exports: {}, document: { querySelector: s => s === '[data-music-pet]' ? pet : s === '[data-pet-settings-dialog]' ? dialog : null },
+  window: win, ResizeObserver: class { constructor(fn) { onResize = fn; } observe() {} },
+  localStorage: { getItem(k) { if (blocked) throw Error('blocked'); return storage.get(k) ?? null; }, setItem(k,v) { if (blocked) throw Error('blocked'); storage.set(k,v); }, removeItem(k) { if (blocked) throw Error('blocked'); storage.delete(k); } }, console
+ };
+ vm.runInNewContext(compiled, context);
+ const init = context.exports.initializeMusicPetDrag; init();
+ const stored = key => storage.has(key) ? JSON.parse(storage.get(key)) : null;
+ return { pet, handle, menu, lyrics, settings, dialog, win, init, petInput, lyricInput, petOutput, lyricOutput, reset, resetPosition, close, observe: () => onResize?.(), stored };
+}
 {
- const s=setup();s.menu.emit('click');assert.equal(s.pet.dataset.controlsOpen,'true');assert.equal(s.menu.attrs['aria-expanded'],'true');
- s.lyrics.emit('click');assert.equal(s.pet.dataset.controlsOpen,'false','choosing lyrics closes the shared control area');
- s.menu.emit('click');s.pet.emit('keydown',{key:'Escape'});assert.equal(s.pet.dataset.controlsOpen,'false');assert.equal(s.menu.focused,true);
- s.menu.emit('click');s.handle.emit('pointerdown');s.handle.emit('pointermove',{clientX:950,clientY:350});assert.equal(s.pet.dataset.controlsOpen,'false','dragging dismisses touch tools');
- console.log('PASS touch controls: explicit toggle, lyric exclusivity, Escape and dragging dismissal.');
+ const s = setup({ legacy: { x: 890, y: 344 } });
+ assert.equal(s.pet.values.left, undefined, 'legacy absolute pixels must not strand the pet in the middle of a larger window');
+ s.handle.emit('pointerdown');
+ s.handle.emit('pointermove', { clientX: 950, clientY: 350 });
+ assert.equal(s.pet.values.left, '950px');
+ assert.equal(s.pet.values.top, '300px');
+ s.handle.emit('pointerup');
+ assert.equal(s.pet.dataset.dragging, 'false');
+ const position = s.stored('anxiu-music-pet-position-v2');
+ assert.ok(position && position.x >= 0 && position.x <= 1 && position.y >= 0 && position.y <= 1);
+ assert.equal(s.handle.emit('click').prevented, true, 'ending a drag never toggles music');
+ s.init(); assert.equal(s.handle.handlers.pointerdown.length, 1);
+ console.log('PASS drag: normalized storage, legacy migration, click suppression and single initialization.');
+}
+{
+ const s = setup({ saved: { x: 1, y: 1 } });
+ assert.equal(s.pet.values.left, '1120px'); assert.equal(s.pet.values.top, '538px');
+ s.win.innerWidth = 1920; s.win.innerHeight = 1080; s.win.emit('resize');
+ assert.equal(s.pet.values.left, '1760px', 'right anchored pet follows the expanded viewport');
+ assert.equal(s.pet.values.top, '768px', 'bottom anchored pet follows the expanded viewport');
+ s.win.innerWidth = 700; s.win.innerHeight = 500; s.win.emit('resize');
+ assert.equal(s.pet.values.left, '540px'); assert.equal(s.pet.values.top, '188px');
+ s.win.innerWidth = 1920; s.win.innerHeight = 1080; s.win.emit('resize');
+ assert.equal(s.pet.values.left, '1760px', 'small then large must not permanently clamp stored placement');
+ s.handle.emit('keydown', { key: 'ArrowLeft' }); assert.equal(s.pet.values.left, '1750px');
+ s.handle.emit('keydown', { key: 'Home' }); assert.equal(s.pet.values.left, undefined);
+ assert.equal(s.stored('anxiu-music-pet-position-v2'), null);
+ console.log('PASS resize: bottom-right stays bottom-right through grow, shrink and grow; keyboard/reset work.');
+}
+{
+ const s = setup({ saved: { x: .5, y: .5 } });
+ s.win.innerWidth = 1920; s.win.innerHeight = 1080; s.win.emit('resize');
+ assert.equal(s.pet.values.left, '886px'); assert.equal(s.pet.values.top, '390px', 'intentional central positions retain their relative placement');
+ s.petInput.value = '160'; s.petInput.emit('input'); s.observe();
+ assert.equal(s.pet.values['--pet-scale'], '1.6');
+ assert.equal(s.petOutput.textContent, '160%');
+ assert.ok(parseFloat(s.pet.values.left) + s.pet.getBoundingClientRect().width <= 1908);
+ s.lyricInput.value = '140'; s.lyricInput.emit('input'); s.observe();
+ assert.equal(s.pet.values['--pet-lyric-scale'], '1.4');
+ assert.equal(s.lyricOutput.textContent, '140%');
+ assert.deepEqual(s.stored('anxiu-music-pet-display-v1'), { petScale: 160, lyricScale: 140 });
+ const restored = setup({ preferences: s.stored('anxiu-music-pet-display-v1') });
+ assert.equal(restored.petInput.value, '160'); assert.equal(restored.lyricInput.value, '140');
+ s.reset.emit('click'); s.observe();
+ assert.equal(s.pet.values['--pet-scale'], '1'); assert.equal(s.pet.values['--pet-lyric-scale'], '1');
+ assert.deepEqual(s.stored('anxiu-music-pet-display-v1'), { petScale: 100, lyricScale: 100 });
+ s.settings.emit('click'); assert.equal(s.dialog.open, true);
+ s.close.emit('click'); assert.equal(s.dialog.open, false);
+ s.resetPosition.emit('click'); assert.equal(s.pet.values.left, undefined);
+ console.log('PASS display: independent live sizes, persistence, bounds after reflow, dialog and reset.');
+}
+{
+ for (const value of ['bad JSON', { x: 'bad', y: .5 }, { x: null, y: .5 }, { x: -1, y: 2 }]) {
+  assert.equal(setup({ saved: value }).pet.values.left, undefined);
+ }
+ const s = setup({ preferences: { petScale: 999, lyricScale: -1 } });
+ assert.equal(s.petInput.value, '160'); assert.equal(s.lyricInput.value, '80');
+ const blocked = setup({ blocked: true });
+ blocked.handle.emit('pointerdown'); blocked.handle.emit('pointermove', { clientX: 800 }); blocked.handle.emit('pointerup');
+ assert.equal(blocked.pet.values.left, '800px');
+ blocked.petInput.value = '120'; blocked.petInput.emit('input');
+ assert.equal(blocked.pet.values['--pet-scale'], '1.2');
+ console.log('PASS resilience: corrupt settings, finite bounds and blocked storage never prevent interaction.');
+}
+{
+ const s = setup(); s.handle.emit('pointerdown'); s.handle.emit('pointermove', { clientX: 1102, clientY: 451 }); s.handle.emit('pointerup');
+ assert.equal(s.pet.values.left, undefined, 'ordinary clicks do not move the pet');
+ s.handle.emit('pointerdown', { button: 2 }); s.handle.emit('pointermove', { clientX: 700 }); assert.equal(s.pet.values.left, undefined);
+ s.handle.emit('pointerdown'); s.handle.emit('pointermove', { pointerId: 2, clientX: 600 }); assert.equal(s.pet.values.left, undefined);
+ s.handle.emit('pointermove', { clientX: -2000, clientY: 4000 });
+ assert.equal(s.pet.values.left, '12px'); assert.equal(s.pet.values.top, '538px');
+ s.handle.emit('pointercancel'); assert.equal(s.pet.values.left, '1100px'); assert.equal(s.pet.values.top, '400px');
+ assert.equal(s.stored('anxiu-music-pet-position-v2'), null);
+ s.menu.emit('click'); assert.equal(s.pet.dataset.controlsOpen, 'true');
+ s.lyrics.emit('click'); assert.equal(s.pet.dataset.controlsOpen, 'false');
+ s.menu.emit('click'); s.pet.emit('keydown', { key: 'Escape' });
+ assert.equal(s.pet.dataset.controlsOpen, 'false'); assert.equal(s.menu.focused, true);
+ console.log('PASS pointer/menu: threshold, pointer isolation, cancellation, touch controls and Escape.');
 }

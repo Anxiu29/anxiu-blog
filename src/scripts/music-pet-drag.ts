@@ -1,6 +1,8 @@
 type PetPosition = { x: number; y: number };
 const initialized = new WeakSet<HTMLElement>();
-const positionKey = "anxiu-music-pet-position-v1";
+const positionKey = "anxiu-music-pet-position-v2";
+const legacyPositionKey = "anxiu-music-pet-position-v1";
+const displayKey = "anxiu-music-pet-display-v1";
 
 export function initializeMusicPetDrag() {
 	const foundPet = document.querySelector<HTMLElement>("[data-music-pet]");
@@ -12,6 +14,27 @@ export function initializeMusicPetDrag() {
 	const handle = foundHandle;
 	initialized.add(pet);
 	const menu = pet.querySelector<HTMLButtonElement>("[data-pet-menu]");
+	const settings = pet.querySelector<HTMLButtonElement>("[data-pet-settings]");
+	const dialog = document.querySelector<HTMLDialogElement>(
+		"[data-pet-settings-dialog]",
+	);
+	const petInput = dialog?.querySelector<HTMLInputElement>("[data-pet-scale]");
+	const lyricInput = dialog?.querySelector<HTMLInputElement>(
+		"[data-pet-lyric-scale]",
+	);
+	let position: PetPosition | undefined;
+	let gesture:
+		| {
+				id: number;
+				pointerX: number;
+				pointerY: number;
+				origin: PetPosition;
+				moved: boolean;
+		  }
+		| undefined;
+	let suppressClick = false;
+	pet.dataset.dragging = "false";
+
 	function setControls(open: boolean) {
 		pet.dataset.controlsOpen = String(open);
 		menu?.setAttribute("aria-expanded", String(open));
@@ -32,19 +55,55 @@ export function initializeMusicPetDrag() {
 	pet
 		.querySelector('[data-pet-action="lyrics"]')
 		?.addEventListener("click", () => setControls(false));
-	let position: PetPosition | undefined;
-	let gesture:
-		| {
-				id: number;
-				pointerX: number;
-				pointerY: number;
-				origin: PetPosition;
-				moved: boolean;
-		  }
-		| undefined;
-	let suppressClick = false;
-	pet.dataset.dragging = "false";
 
+	function bounds() {
+		const rect = pet.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return;
+		const width = document.documentElement?.clientWidth || window.innerWidth;
+		const height = window.innerHeight;
+		const minX = Math.min(12, Math.max(0, width - rect.width));
+		const minY = Math.min(12, Math.max(0, height - rect.height));
+		return {
+			minX,
+			minY,
+			maxX: Math.max(minX, width - rect.width - 12),
+			maxY: Math.max(minY, height - rect.height - 12),
+		};
+	}
+	function render(next: PetPosition) {
+		pet.style.setProperty("left", next.x + "px");
+		pet.style.setProperty("top", next.y + "px");
+		pet.style.setProperty("right", "auto");
+		pet.style.setProperty("bottom", "auto");
+	}
+	// Store a proportion of the available travel, rather than old viewport pixels.
+	// A right/bottom position remains there after resize, zoom or a pet size change.
+	function place(next: PetPosition) {
+		const area = bounds();
+		if (!area) return;
+		const x = Math.max(area.minX, Math.min(area.maxX, next.x));
+		const y = Math.max(area.minY, Math.min(area.maxY, next.y));
+		position = {
+			x:
+				area.maxX > area.minX
+					? (x - area.minX) / (area.maxX - area.minX)
+					: (position?.x ?? 1),
+			y:
+				area.maxY > area.minY
+					? (y - area.minY) / (area.maxY - area.minY)
+					: (position?.y ?? 1),
+		};
+		render({ x, y });
+	}
+	function reflow() {
+		if (!position) return;
+		const area = bounds();
+		if (!area) return;
+		render({
+			x: area.minX + position.x * (area.maxX - area.minX),
+			y: area.minY + position.y * (area.maxY - area.minY),
+		});
+	}
 	function save() {
 		if (!position) return;
 		try {
@@ -53,39 +112,108 @@ export function initializeMusicPetDrag() {
 			/* Moving works without storage. */
 		}
 	}
-	function place(next: PetPosition) {
-		const rect = pet.getBoundingClientRect();
-		if (rect.width <= 0 || rect.height <= 0) return;
-		const viewportWidth =
-			document.documentElement?.clientWidth || window.innerWidth;
-		const minX = Math.min(12, Math.max(0, viewportWidth - rect.width));
-		const minY = Math.min(12, Math.max(0, window.innerHeight - rect.height));
-		const maxX = Math.max(minX, viewportWidth - rect.width - 12);
-		const maxY = Math.max(minY, window.innerHeight - rect.height - 12);
-		position = {
-			x: Math.max(minX, Math.min(maxX, next.x)),
-			y: Math.max(minY, Math.min(maxY, next.y)),
-		};
-		pet.style.setProperty("left", `${position.x}px`);
-		pet.style.setProperty("top", `${position.y}px`);
-		pet.style.setProperty("right", "auto");
-		pet.style.setProperty("bottom", "auto");
+	function resetPosition() {
+		if (gesture) finish(gesture.id, true);
+		position = undefined;
+		for (const property of ["left", "top", "right", "bottom"])
+			pet.style.removeProperty(property);
+		try {
+			localStorage.removeItem(positionKey);
+			localStorage.removeItem(legacyPositionKey);
+		} catch {
+			/* Optional storage. */
+		}
 	}
 	try {
 		const stored = JSON.parse(localStorage.getItem(positionKey) || "null");
 		if (
 			stored &&
-			typeof stored.x === "number" &&
-			typeof stored.y === "number" &&
-			Number.isFinite(stored.x) &&
-			Number.isFinite(stored.y)
+			[stored.x, stored.y].every(
+				(value) =>
+					typeof value === "number" &&
+					Number.isFinite(value) &&
+					value >= 0 &&
+					value <= 1,
+			)
 		) {
 			position = { x: stored.x, y: stored.y };
-			place(position);
 		}
+		// v1 has no original viewport dimensions. Start at the CSS corner instead
+		// of guessing and reproducing the old middle-of-screen placement.
 	} catch {
 		/* Invalid preferences must not affect music. */
 	}
+
+	let display = { petScale: 100, lyricScale: 100 };
+	function scale(value: unknown, minimum: number) {
+		return typeof value === "number" && Number.isFinite(value)
+			? Math.max(minimum, Math.min(160, Math.round(value / 10) * 10))
+			: 100;
+	}
+	try {
+		const stored = JSON.parse(localStorage.getItem(displayKey) || "null");
+		if (stored)
+			display = {
+				petScale: scale(stored.petScale, 60),
+				lyricScale: scale(stored.lyricScale, 80),
+			};
+	} catch {
+		/* Default sizes remain available when storage is blocked. */
+	}
+	function applyDisplay() {
+		pet.style.setProperty("--pet-scale", String(display.petScale / 100));
+		pet.style.setProperty(
+			"--pet-lyric-scale",
+			String(display.lyricScale / 100),
+		);
+		if (petInput) petInput.value = String(display.petScale);
+		if (lyricInput) lyricInput.value = String(display.lyricScale);
+		const petOutput = dialog?.querySelector<HTMLOutputElement>(
+			"[data-pet-scale-value]",
+		);
+		const lyricOutput = dialog?.querySelector<HTMLOutputElement>(
+			"[data-pet-lyric-scale-value]",
+		);
+		if (petOutput) petOutput.textContent = display.petScale + "%";
+		if (lyricOutput) lyricOutput.textContent = display.lyricScale + "%";
+		reflow();
+	}
+	function saveDisplay() {
+		applyDisplay();
+		try {
+			localStorage.setItem(displayKey, JSON.stringify(display));
+		} catch {
+			/* Controls still work for this visit. */
+		}
+	}
+	petInput?.addEventListener("input", () => {
+		display.petScale = scale(Number(petInput.value), 60);
+		saveDisplay();
+	});
+	lyricInput?.addEventListener("input", () => {
+		display.lyricScale = scale(Number(lyricInput.value), 80);
+		saveDisplay();
+	});
+	settings?.addEventListener("click", () => {
+		setControls(false);
+		if (dialog && !dialog.open) dialog.showModal();
+	});
+	dialog
+		?.querySelector("[data-pet-settings-close]")
+		?.addEventListener("click", () => dialog.close());
+	dialog
+		?.querySelector("[data-pet-size-reset]")
+		?.addEventListener("click", () => {
+			display = { petScale: 100, lyricScale: 100 };
+			saveDisplay();
+		});
+	dialog
+		?.querySelector("[data-pet-position-reset]")
+		?.addEventListener("click", () => {
+			resetPosition();
+			dialog.close();
+		});
+	applyDisplay();
 
 	handle.addEventListener("pointerdown", (event: PointerEvent) => {
 		if (event.button !== 0 || event.isPrimary === false || gesture) return;
@@ -101,7 +229,7 @@ export function initializeMusicPetDrag() {
 		try {
 			handle.setPointerCapture(event.pointerId);
 		} catch {
-			/* Pointer capture may be unavailable. */
+			/* Optional capture. */
 		}
 	});
 	handle.addEventListener("pointermove", (event: PointerEvent) => {
@@ -157,15 +285,7 @@ export function initializeMusicPetDrag() {
 		if (event.altKey || event.ctrlKey || event.metaKey) return;
 		if (event.key === "Home") {
 			event.preventDefault();
-			if (gesture) finish(gesture.id, true);
-			position = undefined;
-			for (const property of ["left", "top", "right", "bottom"])
-				pet.style.removeProperty(property);
-			try {
-				localStorage.removeItem(positionKey);
-			} catch {
-				/* Optional storage. */
-			}
+			resetPosition();
 			return;
 		}
 		const direction: Record<string, PetPosition> = {
@@ -184,8 +304,10 @@ export function initializeMusicPetDrag() {
 	});
 	window.addEventListener("resize", () => {
 		if (gesture) finish(gesture.id, false);
-		if (!position) return;
-		place(position);
-		save();
+		reflow();
 	});
+	// Media-query dimensions and font scaling can change the pet without a
+	// window resize. Keep the same normalized anchor after that layout settles.
+	if (typeof ResizeObserver !== "undefined")
+		new ResizeObserver(reflow).observe(pet);
 }
