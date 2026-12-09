@@ -186,10 +186,24 @@ async function ensureOpen(device: HIDDevice): Promise<void> {
   }
 }
 
-function normalizeRx(view: DataView, bodyLen: number, reportId?: number): Uint8Array {
+function matchesReply(data: Uint8Array, prefixes: number[][]): boolean {
+  return prefixes.some(prefix => prefix.every((b, i) => data[i] === b))
+}
+
+// Never trigger auto-channel fallback after a command was sent successfully.
+class SentResponseError extends Error {}
+
+function normalizeRx(view: DataView, bodyLen: number, reportId?: number, strictResponse = false, prefixes: number[][] = []): Uint8Array {
   const raw = new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
   if (bodyLen <= 0) return raw
   const rid = (reportId ?? 0) & 0xff
+  if (strictResponse) {
+    // Feature DataViews may include a Report ID, even on a short response.
+    // Prefer the already matching body (Report ID itself may equal its first byte).
+    if (!matchesReply(raw, prefixes) && raw[0] === rid && matchesReply(raw.subarray(1), prefixes)) return raw.slice(1)
+    if (raw.length === bodyLen + 1 && raw[0] === rid) return raw.slice(1)
+    return raw.slice()
+  }
   // Feature 回包有时带 Report ID 前缀（含 0），正文从下一字节才是 0x83 等命令
   if (raw.length >= bodyLen + 1 && (raw[0] ?? 0) === rid) {
     return raw.slice(1, 1 + bodyLen)
@@ -205,11 +219,39 @@ async function exchangeFeature(
   report: Uint8Array,
   timeoutMs: number,
   reportId: number,
+  strictResponse = false,
+  prefixes: number[][] = [],
 ): Promise<Uint8Array> {
   await device.sendFeatureReport(reportId, report)
+  if (strictResponse && prefixes.length) {
+    const deadline = Date.now() + Math.max(timeoutMs, 1)
+    try {
+      do {
+        await sleep(Math.min(20, Math.max(1, deadline - Date.now())))
+        let timer: ReturnType<typeof setTimeout> | undefined
+        let view: DataView
+        try {
+          view = await Promise.race([
+            device.receiveFeatureReport(reportId),
+            new Promise<DataView>((_resolve, reject) => {
+              timer = setTimeout(() => reject(new SentResponseError('等待 Feature 匹配回包超时（未重发指令）')), Math.max(1, deadline - Date.now()))
+            }),
+          ])
+        } finally {
+          if (timer != null) clearTimeout(timer)
+        }
+        const data = normalizeRx(view, report.length, reportId, true, prefixes)
+        if (matchesReply(data, prefixes)) return data
+      } while (Date.now() < deadline)
+      throw new SentResponseError('等待 Feature 匹配回包超时（未重发指令）')
+    } catch (error) {
+      if (error instanceof SentResponseError) throw error
+      throw new SentResponseError(`Feature 指令已发送，读取回包失败（未重发指令）：${String(error)}`)
+    }
+  }
   await sleep(timeoutMs)
   const view = await device.receiveFeatureReport(reportId)
-  return normalizeRx(view, report.length, reportId)
+  return normalizeRx(view, report.length, reportId, strictResponse, prefixes)
 }
 
 async function exchangeOutputInput(
@@ -220,6 +262,7 @@ async function exchangeOutputInput(
   expectPrefix?: number[],
   assembleSparkLink?: boolean,
   expectPrefixAlts?: number[][],
+  strictResponse = false,
 ): Promise<Uint8Array> {
   const prefixLists: number[][] = []
   if (expectPrefix && expectPrefix.length) prefixLists.push(expectPrefix.map((b) => b & 0xff))
@@ -259,7 +302,7 @@ async function exchangeOutputInput(
 
       activeHandler = (ev: HIDInputReportEvent) => {
         if (reportId !== 0 && ev.reportId !== reportId) return
-        const data = normalizeRx(ev.data, report.length, reportId)
+        const data = normalizeRx(ev.data, report.length, reportId, strictResponse, prefixes)
         if (opts.matchPrefix && prefixes.length > 0) {
           const ok = prefixes.some((prefix) => prefix.every((b, i) => (data[i] ?? 0) === b))
           if (!ok) return
@@ -424,9 +467,9 @@ export const webhidBackend: DeviceBackend = {
       if (wantFeature && hasFeature(device)) {
         const reportId = pickFeatureReportId(device, opts.reportId)
         try {
-          return await exchangeFeature(device, report, timeoutMs, reportId)
+          return await exchangeFeature(device, report, timeoutMs, reportId, opts.strictResponse, opts.expectPrefixAlts ?? (opts.expectPrefix ? [opts.expectPrefix] : []))
         } catch (featureErr) {
-          if (channel === 'feature' || !hasOutput(device)) throw featureErr
+          if (featureErr instanceof SentResponseError || channel === 'feature' || !hasOutput(device)) throw featureErr
           const outId = outputReportId(device, opts.reportId)
           return await exchangeOutputInput(
             device,
@@ -436,6 +479,7 @@ export const webhidBackend: DeviceBackend = {
             opts.expectPrefix,
             opts.assembleSparkLink,
             opts.expectPrefixAlts,
+            opts.strictResponse,
           )
         }
       }
@@ -449,6 +493,7 @@ export const webhidBackend: DeviceBackend = {
           opts.expectPrefix,
           opts.assembleSparkLink,
           opts.expectPrefixAlts,
+          opts.strictResponse,
         )
       }
       throw new Error('设备无可用的 Feature/Output 报告')

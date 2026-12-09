@@ -101,6 +101,8 @@ import {
   RDR_OK,
 } from './rdr'
 import { getProtocol, listProtocols } from './registry'
+import { testMechanicalAp } from './mechanicalAp.selftest'
+import { testMechanicalApIntegration } from './mechanicalAp.integration.selftest'
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg)
@@ -1064,6 +1066,8 @@ async function main() {
   await testTlw()
   await testRdr()
   testRegistry()
+  testMechanicalAp()
+  await testMechanicalApIntegration()
   console.log('protocol selftest OK')
 }
 

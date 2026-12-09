@@ -26,6 +26,14 @@ export interface ProtocolProfile {
   reportId: number | null
   channel: HidChannel
   checksum: ChecksumMode
+  /** Optional protocol instructions shown beside the transport fields. */
+  note?: string
+  /** Command location for raw editor frames; defaults to byte 0. */
+  commandFromFrame?: (frame: Uint8Array) => number
+  /** Keep real RX length and require a matching reply on both HID channels. */
+  strictResponse?: boolean
+  /** Exact reply prefixes so asynchronous input cannot satisfy an exchange. */
+  responsePrefixes?: (frame: Uint8Array) => number[][]
   usagePageHint?: number
   timeoutMs: number
   presets: PresetCommand[]

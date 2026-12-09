@@ -6,7 +6,7 @@ const STORAGE_KEY = 'readdevice.protocolPresets.v1'
 export interface StoredUserPreset {
   id: string
   label: string
-  /** First byte used for response parsing. */
+  /** Command byte used for response parsing (not necessarily the first wire byte). */
   cmd: number
   /** Full frame hex (spaces optional). */
   hex: string
@@ -87,13 +87,13 @@ export function isUserPreset(protocolId: string, presetId: string): boolean {
 
 export function addUserPreset(
   protocolId: string,
-  input: { label: string; frame: ArrayLike<number>; bodyLen: number },
+  input: { label: string; frame: ArrayLike<number>; bodyLen: number; cmd?: number },
 ): StoredUserPreset {
   const bytes = Array.from(input.frame, (b) => b & 0xff)
   const stored: StoredUserPreset = {
     id: `user_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
     label: input.label.trim() || `自定义 ${toHex(bytes.slice(0, 1))}`,
-    cmd: bytes[0] ?? 0,
+    cmd: (input.cmd ?? bytes[0] ?? 0) & 0xff,
     hex: toHex(bytes),
   }
   const overlay = loadOverlay(protocolId)

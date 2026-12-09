@@ -1,5 +1,6 @@
 import { beiyingProfile } from './beiying'
 import { customProfile } from './custom'
+import { mechanicalApProfile } from './mechanicalAp'
 import { hsProfile } from './hs'
 import { jpProfile } from './jp'
 import { kb250718Profile } from './kb250718'
@@ -20,6 +21,7 @@ export const PROTOCOL_PROFILES: ProtocolProfile[] = [
   sparklinkProfile,
   tlwProfile,
   rdrProfile,
+  mechanicalApProfile,
   customProfile,
 ]
 

@@ -75,6 +75,8 @@ function prepareTlwFrame(deviceId: string, frame: Uint8Array): Uint8Array {
 }
 
 function expectPrefixesFor(protocol: string, frame: Uint8Array): number[][] | undefined {
+  const profilePrefixes = getProtocol(protocol).responsePrefixes?.(frame)
+  if (profilePrefixes) return profilePrefixes
   if (protocol === 'tlw') return tlwExpectPrefixes(frame)
   if (protocol === 'rdr') return rdrExpectPrefixes(frame)
   return undefined
@@ -262,6 +264,7 @@ export function useProtocolCommands() {
       reportId,
       channel: ch,
       usagePageHint: profile.value.usagePageHint,
+      strictResponse: profile.value.strictResponse,
       expectPrefix: wirePrefixes ? wirePrefixes[0] : undefined,
       expectPrefixAlts: wirePrefixes,
       assembleSparkLink: protocolId.value === 'sparklink',
@@ -356,6 +359,7 @@ export function useProtocolCommands() {
       reportId,
       channel: options?.channel ?? channel.value,
       usagePageHint: profile.value.usagePageHint,
+      strictResponse: profile.value.strictResponse,
       expectPrefix: wirePrefixes ? wirePrefixes[0] : options?.expectPrefix,
       expectPrefixAlts: wirePrefixes ?? (options?.expectPrefix ? [options.expectPrefix] : undefined),
       assembleSparkLink: options?.assembleSparkLink,
@@ -546,7 +550,7 @@ export function useProtocolCommands() {
       frame = applyChecksum(frame, checksumMode.value)
       rawHex.value = toHex(frame)
     }
-    const cmd = frame[0] ?? 0
+    const cmd = profile.value.commandFromFrame?.(frame) ?? frame[0] ?? 0
     return exchange(deviceId, frame, cmd, { honorUi: true })
   }
 
@@ -568,6 +572,7 @@ export function useProtocolCommands() {
       label,
       frame,
       bodyLen: len,
+      cmd: p.commandFromFrame?.(frame),
     })
     overlayTick.value += 1
     return {

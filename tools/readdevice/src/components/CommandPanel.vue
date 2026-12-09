@@ -330,6 +330,7 @@ const checksumOptions: { value: ChecksumMode; label: string }[] = [
       </label>
     </div>
 
+      <p v-if="profile.note" class="hint protocol-note">{{ profile.note }}</p>
       <div class="preset-controls">
         <label class="preset-picker"><span class="sr-only">指令预设</span><select v-model="presetId" :disabled="busy || presets.length === 0">
           <option v-if="presets.length === 0" disabled value="">暂无预设，可在编辑区添加</option>
@@ -435,6 +436,7 @@ const checksumOptions: { value: ChecksumMode; label: string }[] = [
 .transport label, .add-form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; min-width: 0; }
 .transport select, .transport input { width: 100%; min-width: 0; padding-inline: 10px; }
 .transport input { font-family: var(--mono); }
+.protocol-note { margin: 0 0 14px; }
 .preset-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
 .preset-picker { flex: 1 1 260px; min-width: 0; }
 .preset-picker select { width: 100%; min-width: 0; }

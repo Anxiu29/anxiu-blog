@@ -35,6 +35,8 @@ export interface ExchangeOptions {
   expectPrefix?: number[]
   /** 任一前缀匹配即可（TLW 当前/旧固件命令族）。 */
   expectPrefixAlts?: number[][]
+  /** Preserve actual RX length and match Feature responses without resending. */
+  strictResponse?: boolean
   /**
    * 星闪多包应答：首包 0x5C 后按 len 继续读 Input，拼满 4+len 再返回。
    */
