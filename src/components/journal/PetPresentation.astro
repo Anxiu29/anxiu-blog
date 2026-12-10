@@ -1,0 +1,29 @@
+---
+import { Icon } from "astro-icon/components";
+import PetCharacter from "./PetCharacter.astro";
+interface Props { preview?: boolean }
+const { preview = false } = Astro.props;
+const marker = (name:string, previewName=name) => ({[preview?`data-preview-${previewName}`:`data-pet-${name}`]:""});
+const action = (name:string) => ({[preview?"data-preview-action":"data-pet-action"]:name});
+const controlsId=preview?"pet-preview-controls":"pet-music-controls";
+const lyricId=preview?"pet-preview-lyric-line":"pet-lyric-line";
+---
+<div class="pet-stage" {...marker('drag-handle','character')} {...(preview?action('toggle'):{})} tabindex="0" role="button" aria-pressed="false" aria-label={preview?'播放或暂停音乐':'播放音乐；拖动可移动罗小黑'} title={preview?'点击播放 / 暂停':'点击播放 / 暂停 · 拖动移动 · 右键或长按打开设置 · 方向键微调 · Home 复位'}>
+ <span class="pet-note pet-note-one" aria-hidden="true">♪</span><span class="pet-note pet-note-two" aria-hidden="true">♫</span><span class="pet-note pet-note-three" aria-hidden="true">♪</span>
+ <PetCharacter/>
+</div>
+<button type="button" class="pet-mobile-menu" {...marker('menu')} aria-label="展开宠物音乐控制" aria-expanded="false" aria-controls={controlsId}><Icon name="material-symbols:queue-music-rounded"/></button>
+<div class="pet-hover-tools" id={controlsId}>
+ <p class="pet-song" {...marker('title','song')}>给阅读一点背景声</p>
+ <div class="pet-controls" role="group" aria-label="宠物音乐控制">
+  <button type="button" {...action('prev')} aria-label="上一首" title="上一首"><Icon name="material-symbols:skip-previous-rounded"/></button>
+  <button type="button" class="pet-play" {...action('toggle')} aria-label="播放音乐" title="播放 / 暂停"><span class="music-play-icon"><Icon name="material-symbols:play-arrow-rounded"/></span><span class="music-pause-icon" hidden><Icon name="material-symbols:pause-rounded"/></span></button>
+  <button type="button" {...action('next')} aria-label="下一首" title="下一首"><Icon name="material-symbols:skip-next-rounded"/></button>
+  <button type="button" class="pet-lyrics-toggle" {...action('lyrics')} aria-label="隐藏宠物下方歌词" aria-pressed="true" aria-controls={lyricId} title="显示 / 隐藏下方歌词">词</button>
+ </div>
+ <p class="pet-status" {...marker('status')} role="status"></p>
+</div>
+<div class="pet-lyrics-space" {...(preview?{'data-preview-text':''}:{'data-pet-lyrics-drag-handle':'',tabindex:-1,inert:true,role:'group','aria-label':'悬浮歌词，拖动或使用方向键移动宠物与歌词，Home 复位',title:'拖动歌词可移动整个挂件 · 右键或长按打开设置 · 方向键微调 · Home 复位'})}>
+ <div class="pet-scroll-lyrics" {...marker('scroll')} hidden></div>
+ <p id={lyricId} class="pet-lyric" {...marker('lyrics','line')} hidden={!preview}><span class="pet-current-line" {...marker('current')}>{preview?'把日子，慢慢唱成一首歌':''}</span><span class="pet-next-line" {...marker('next')} hidden={!preview}>{preview?'下一句，留给风来听':''}</span></p>
+</div>

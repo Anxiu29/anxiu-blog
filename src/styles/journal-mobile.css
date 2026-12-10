@@ -3,7 +3,7 @@
  html { scrollbar-gutter:auto; scroll-padding-top:84px; }
  .hyde-shell .site-main { min-width:0; }
  .hyde-shell :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select) { font-size:16px; }
- .hyde-shell .music-pet { --pet-accent:#86bce1; --pet-base-width:88px; --pet-base-height:90px; --pet-shell-width:176px; --pet-font-size:13px; position:fixed; z-index:45; left:auto; right:12px; bottom:max(14px,env(safe-area-inset-bottom)); display:flex; align-items:center; flex-direction:column; width:var(--pet-stage-width); height:var(--pet-stage-height); color:var(--ink); text-align:center; pointer-events:none; }
+ .hyde-shell .music-pet { --pet-accent:#86bce1; --pet-base-width:68px; --pet-base-height:70px; --pet-shell-width:176px; --pet-font-size:14px; position:fixed; z-index:45; left:auto; right:12px; bottom:max(14px,env(safe-area-inset-bottom)); display:flex; align-items:center; flex-direction:column; width:var(--pet-stage-width); height:var(--pet-stage-height); color:var(--ink); text-align:center; pointer-events:none; }
  .music-pet .pet-stage { position:relative; width:var(--pet-stage-width); height:var(--pet-stage-height); flex:0 0 var(--pet-stage-height); cursor:grab; touch-action:none; user-select:none; pointer-events:auto; }
  .music-pet .pet-xiaohei { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 3px 4px #1a2e3b15); }
  .music-pet .pet-note { display:none; }
@@ -24,7 +24,7 @@
  .music-pet[data-controls-open=true] .pet-lyrics-space { visibility:hidden; }
  .music-pet .pet-lyric { margin:0; color:color-mix(in srgb,var(--ink) 72%,transparent); font-size:calc(var(--pet-font-size) * var(--pet-lyric-scale,1)); line-height:1.8; text-shadow:0 1px 4px var(--panel); }
  .music-pet .pet-lyric > span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
- .music-pet .pet-lyric > [data-pet-next] { font-size:.92em; opacity:.55; }
+ .music-pet .pet-lyric > .pet-next-line { font-size:.92em; opacity:.55; }
  .music-pet[data-dragging=true] :is(.pet-hover-tools,.pet-lyrics-space) { visibility:hidden; pointer-events:none; }
  .hyde-shell:has(dialog[open]) .music-pet { visibility:hidden; }
  .hyde-shell :is(.mobile-navigation,.appearance-dialog,#search-dialog,.journal-music[data-mode=popover]) { overscroll-behavior:contain; }
@@ -78,5 +78,5 @@
  .hyde-shell .journal-music[data-mode=popover] { padding:16px; }
 }
 @media (max-height:500px) and (max-width:900px) {
- .hyde-shell .music-pet { --pet-base-width:64px; --pet-base-height:66px; }
+ .hyde-shell .music-pet { --pet-base-width:48px; --pet-base-height:50px; }
 }

@@ -368,15 +368,86 @@ export function initializeJournalMusic() {
 			`${tracks[index].title} · ${tracks[index].artist}`,
 		);
 		const time = audio.readyState >= 1 ? audio.currentTime : resumeTime;
-		const active = activeLyricIndex(lyrics, time);
+		const offset = Number(pet.dataset.lyricOffset || 0);
+		const active = activeLyricIndex(lyrics, time - offset);
 		const currentText = active >= 0 ? lyrics[active]?.text || "" : "";
 		find("[data-pet-current]").textContent = currentText;
 		const nextLine = find<HTMLElement>("[data-pet-next]");
 		nextLine.textContent = currentText ? lyrics[active + 1]?.text || "" : "";
-		nextLine.hidden = !nextLine.textContent;
+		nextLine.hidden =
+			!nextLine.textContent || pet.dataset.lyricNext === "false";
 		const line = find<HTMLElement>("[data-pet-lyrics]");
 		line.hidden = !petLyricsVisible || !currentText.trim();
-		line.style?.setProperty("--lyric-fill", `${lyricStrip.dataset.progress}%`);
+		const lyricHandle = pet.querySelector<HTMLElement>(
+			"[data-pet-lyrics-drag-handle]",
+		);
+		if (lyricHandle) {
+			lyricHandle.inert = line.hidden;
+			lyricHandle.tabIndex = line.hidden ? -1 : 0;
+		}
+		const start = lyrics[active]?.time ?? 0;
+		const end = lyrics[active + 1]?.time ?? audio.duration;
+		const fraction =
+			active >= 0 && Number.isFinite(end) && end > start
+				? Math.max(0, Math.min(1, (time - offset - start) / (end - start)))
+				: 0;
+		line.style?.setProperty("--lyric-fill", fraction * 100 + "%");
+		const scroll = pet.querySelector<HTMLElement>("[data-pet-scroll]");
+		if (scroll) {
+			scroll.hidden =
+				!petLyricsVisible ||
+				!currentText.trim() ||
+				pet.dataset.lyricLayout !== "scroll";
+			if (!scroll.hidden) {
+				const signature = index + ":" + active + ":" + currentText;
+				if (scroll.dataset.rows !== signature) {
+					scroll.dataset.rows = signature;
+					scroll.replaceChildren();
+					for (
+						let i = Math.max(0, active - 2);
+						i < Math.min(lyrics.length, active + 3);
+						i++
+					) {
+						const row = document.createElement("p");
+						row.className = "pet-scroll-row";
+						row.textContent = lyrics[i].text;
+						row.setAttribute("aria-current", String(i === active));
+						scroll.append(row);
+					}
+				}
+			}
+		}
+		if (scroll && !scroll.hidden) {
+			const currentRow = scroll.querySelector<HTMLElement>(
+				'[aria-current="true"]',
+			);
+			if (currentRow)
+				scroll.scrollTop = Math.max(
+					0,
+					currentRow.offsetTop -
+						scroll.offsetTop -
+						scroll.clientHeight / 2 +
+						currentRow.offsetHeight / 2,
+				);
+		}
+		if (typeof CustomEvent !== "undefined")
+			window.dispatchEvent(
+				new CustomEvent("music-pet:state", {
+					detail: {
+						title: tracks[index].title,
+						artist: tracks[index].artist,
+						playing: !audio.paused && !audio.ended,
+						time,
+						duration: audio.duration,
+						volume: audio.muted ? 0 : audio.volume,
+						lyrics,
+						active,
+						progress: fraction * 100,
+						status: status.textContent || "",
+						lyricsVisible: petLyricsVisible,
+					},
+				}),
+			);
 		find("[data-pet-current]").dataset.lyric =
 			find("[data-pet-current]").textContent || "";
 		const lyricButton = find<HTMLButtonElement>('[data-pet-action="lyrics"]');
@@ -392,6 +463,8 @@ export function initializeJournalMusic() {
 					? "点击播放，让小黑陪你听歌"
 					: "";
 	}
+	window.addEventListener("music-pet:request-state", renderPet);
+	window.addEventListener("music-pet:change", renderPet);
 	function openPlayer() {
 		if (embedded) panel.scrollIntoView({ block: "start" });
 		else panel.showPopover();

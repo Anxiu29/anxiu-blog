@@ -12,6 +12,10 @@ export function initializeMusicPetDrag() {
 	if (!foundPet || !foundHandle || initialized.has(foundPet)) return;
 	const pet = foundPet;
 	const handle = foundHandle;
+	const lyricHandle = pet.querySelector<HTMLElement>(
+		"[data-pet-lyrics-drag-handle]",
+	);
+	const dragHandles = lyricHandle ? [handle, lyricHandle] : [handle];
 	initialized.add(pet);
 	const menu = pet.querySelector<HTMLButtonElement>("[data-pet-menu]");
 	const settings = pet.querySelector<HTMLButtonElement>("[data-pet-settings]");
@@ -22,10 +26,23 @@ export function initializeMusicPetDrag() {
 	const lyricInput = dialog?.querySelector<HTMLInputElement>(
 		"[data-pet-lyric-scale]",
 	);
+	const contextMenu = pet.querySelector<HTMLElement>("[data-pet-context-menu]");
+	let contextInvoker: HTMLElement | undefined;
+	let touchHold:
+		| {
+				id: number;
+				x: number;
+				y: number;
+				target: HTMLElement;
+				timer: number;
+				opened: boolean;
+		  }
+		| undefined;
 	let position: PetPosition | undefined;
 	let gesture:
 		| {
 				id: number;
+				target: HTMLElement;
 				pointerX: number;
 				pointerY: number;
 				origin: PetPosition;
@@ -37,7 +54,7 @@ export function initializeMusicPetDrag() {
 
 	function setControls(open: boolean) {
 		pet.dataset.controlsOpen = String(open);
-		updatePanels();
+		reflow();
 		menu?.setAttribute("aria-expanded", String(open));
 		menu?.setAttribute(
 			"aria-label",
@@ -57,68 +74,79 @@ export function initializeMusicPetDrag() {
 		.querySelector('[data-pet-action="lyrics"]')
 		?.addEventListener("click", () => setControls(false));
 
+	function panels() {
+		return [
+			[pet.querySelector<HTMLElement>(".pet-hover-tools"), "tools"],
+			[pet.querySelector<HTMLElement>(".pet-lyrics-space"), "lyrics"],
+		] as const;
+	}
 	function bounds() {
 		const container = pet.getBoundingClientRect();
 		const body = handle.getBoundingClientRect();
-		if (body.width <= 0 || body.height <= 0) return;
+		if (
+			(body.width <= 0 || body.height <= 0) &&
+			pet.dataset.petVisible !== "false"
+		)
+			return;
 		const width = document.documentElement?.clientWidth || window.innerWidth;
 		const height = window.innerHeight;
+		const tools = pet.querySelector<HTMLElement>(".pet-hover-tools");
+		const expanded =
+			!!tools &&
+			(typeof getComputedStyle === "undefined" ||
+				getComputedStyle(tools).visibility === "visible");
+		pet.dataset.controlsExpanded = String(expanded);
+		const sizes = panels()
+			.filter(([, name]) => name !== "tools" || expanded)
+			.map(([panel]) => panel?.getBoundingClientRect());
+		// Hidden transport controls must not create blank space at the edge.
+		// When expanded, reserve their actual width and keep the whole stack safe.
+		const stackWidth = Math.max(
+			body.width,
+			...sizes.map((size) => size?.width || 0),
+		);
+		const panelHeight = Math.max(0, ...sizes.map((size) => size?.height || 0));
 		const offsetX = body.left - container.left;
 		const offsetY = body.top - container.top;
-		const minX = Math.min(12, Math.max(0, width - body.width)) - offsetX;
-		const minY = Math.min(12, Math.max(0, height - body.height)) - offsetY;
+		const inset = (stackWidth - body.width) / 2;
+		const minX = 12 + inset - offsetX;
+		const minY = 12 - offsetY;
 		return {
 			minX,
 			minY,
-			maxX: Math.max(minX, width - body.width - 12 - offsetX),
-			maxY: Math.max(minY, height - body.height - 12 - offsetY),
+			maxX: Math.max(minX, width - body.width - inset - 12 - offsetX),
+			maxY: Math.max(
+				minY,
+				height - body.height - panelHeight - 8 - 12 - offsetY,
+			),
 		};
 	}
 	function updatePanels() {
 		const container = pet.getBoundingClientRect();
 		const body = handle.getBoundingClientRect();
-		if (body.width <= 0 || body.height <= 0) return;
+		if (
+			(body.width <= 0 || body.height <= 0) &&
+			pet.dataset.petVisible !== "false"
+		)
+			return;
 		const width = document.documentElement?.clientWidth || window.innerWidth;
-		const height = window.innerHeight;
-		const panels = [
-			[pet.querySelector<HTMLElement>(".pet-hover-tools"), "tools"],
-			[pet.querySelector<HTMLElement>(".pet-lyrics-space"), "lyrics"],
-		] as const;
-		for (const [panel, name] of panels) {
+		for (const [panel, name] of panels()) {
 			if (!panel) continue;
 			const size = panel.getBoundingClientRect();
-			const below = height - 12 - (body.top + body.height);
-			const above = body.top - 12;
-			const flip = below < size.height + 8 && above > below;
-			const left = Math.max(
-				12,
-				Math.min(
-					Math.max(12, width - size.width - 12),
-					body.left + (body.width - size.width) / 2,
-				),
-			);
-			const top = Math.max(
-				12,
-				Math.min(
-					Math.max(12, height - size.height - 12),
-					flip ? body.top - size.height - 8 : body.top + body.height + 8,
-				),
-			);
-			pet.dataset[name + "Side"] = flip ? "above" : "below";
+			pet.dataset[name + "Side"] = "below";
 			pet.style.setProperty(
 				"--pet-" + name + "-left",
-				left - container.left + "px",
+				body.left + (body.width - size.width) / 2 - container.left + "px",
 			);
 			pet.style.setProperty(
 				"--pet-" + name + "-top",
-				top - container.top + "px",
+				body.top + body.height + 8 - container.top + "px",
 			);
-			if (name === "tools")
-				pet.style.setProperty(
-					"--pet-tools-bridge-top",
-					body.top - container.top + (flip ? -16 : body.height) + "px",
-				);
 		}
+		pet.style.setProperty(
+			"--pet-tools-bridge-top",
+			body.top - container.top + body.height + "px",
+		);
 		const menuLeft = Math.max(
 			12,
 			Math.min(Math.max(12, width - 44 - 12), body.left + body.width - 14),
@@ -152,15 +180,11 @@ export function initializeMusicPetDrag() {
 		render({ x, y });
 	}
 	function reflow() {
-		if (!position) {
-			updatePanels();
-			return;
-		}
 		const area = bounds();
 		if (!area) return;
 		render({
-			x: area.minX + position.x * (area.maxX - area.minX),
-			y: area.minY + position.y * (area.maxY - area.minY),
+			x: area.minX + (position?.x ?? 1) * (area.maxX - area.minX),
+			y: area.minY + (position?.y ?? 1) * (area.maxY - area.minY),
 		});
 	}
 	function save() {
@@ -204,18 +228,23 @@ export function initializeMusicPetDrag() {
 		/* Invalid preferences must not affect music. */
 	}
 
-	let display = { petScale: 100, lyricScale: 100 };
-	function scale(value: unknown, minimum: number) {
+	let display = { petScale: 100, lyricScale: 140 };
+	function scale(
+		value: unknown,
+		minimum: number,
+		maximum: number,
+		fallback: number,
+	) {
 		return typeof value === "number" && Number.isFinite(value)
-			? Math.max(minimum, Math.min(160, Math.round(value / 10) * 10))
-			: 100;
+			? Math.max(minimum, Math.min(maximum, Math.round(value / 10) * 10))
+			: fallback;
 	}
 	try {
 		const stored = JSON.parse(localStorage.getItem(displayKey) || "null");
 		if (stored)
 			display = {
-				petScale: scale(stored.petScale, 60),
-				lyricScale: scale(stored.lyricScale, 80),
+				petScale: scale(stored.petScale, 40, 120, 100),
+				lyricScale: scale(stored.lyricScale, 100, 240, 140),
 			};
 	} catch {
 		/* Default sizes remain available when storage is blocked. */
@@ -240,6 +269,10 @@ export function initializeMusicPetDrag() {
 	}
 	function saveDisplay() {
 		applyDisplay();
+		if (typeof CustomEvent !== "undefined")
+			window.dispatchEvent(
+				new CustomEvent("music-pet:change", { detail: display }),
+			);
 		try {
 			localStorage.setItem(displayKey, JSON.stringify(display));
 		} catch {
@@ -247,11 +280,11 @@ export function initializeMusicPetDrag() {
 		}
 	}
 	petInput?.addEventListener("input", () => {
-		display.petScale = scale(Number(petInput.value), 60);
+		display.petScale = scale(Number(petInput.value), 40, 120, 100);
 		saveDisplay();
 	});
 	lyricInput?.addEventListener("input", () => {
-		display.lyricScale = scale(Number(lyricInput.value), 80);
+		display.lyricScale = scale(Number(lyricInput.value), 100, 240, 140);
 		saveDisplay();
 	});
 	settings?.addEventListener("click", () => {
@@ -264,7 +297,7 @@ export function initializeMusicPetDrag() {
 	dialog
 		?.querySelector("[data-pet-size-reset]")
 		?.addEventListener("click", () => {
-			display = { petScale: 100, lyricScale: 100 };
+			display = { petScale: 100, lyricScale: 140 };
 			saveDisplay();
 		});
 	dialog
@@ -275,40 +308,122 @@ export function initializeMusicPetDrag() {
 		});
 	dialog?.addEventListener("close", reflow);
 	applyDisplay();
+	window.addEventListener("music-pet:change", (event) => {
+		const next = (
+			event as CustomEvent<{ petScale?: number; lyricScale?: number }>
+		).detail;
+		if (next)
+			display = {
+				petScale: scale(next.petScale ?? display.petScale, 40, 120, 100),
+				lyricScale: scale(next.lyricScale ?? display.lyricScale, 100, 240, 140),
+			};
+		applyDisplay();
+	});
 
-	handle.addEventListener("pointerdown", (event: PointerEvent) => {
-		if (event.button !== 0 || event.isPrimary === false || gesture) return;
-		const rect = pet.getBoundingClientRect();
-		gesture = {
+	function clearTouchHold() {
+		if (!touchHold) return;
+		window.clearTimeout(touchHold.timer);
+		touchHold = undefined;
+	}
+	function closeContextMenu() {
+		if (contextMenu?.isConnected && contextMenu.matches(":popover-open"))
+			contextMenu.hidePopover();
+	}
+	function openContextMenu(
+		x: number,
+		y: number,
+		invoker: HTMLElement,
+		focus = true,
+	) {
+		if (!contextMenu) return;
+		contextInvoker = invoker;
+		setControls(false);
+		if (!contextMenu.matches(":popover-open")) contextMenu.showPopover();
+		const rect = contextMenu.getBoundingClientRect();
+		const width = document.documentElement.clientWidth || window.innerWidth;
+		contextMenu.style.left =
+			Math.max(8, Math.min(x, width - rect.width - 8)) + "px";
+		contextMenu.style.top =
+			Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + "px";
+		if (focus)
+			contextMenu
+				.querySelector<HTMLAnchorElement>("a")
+				?.focus({ preventScroll: true });
+	}
+	function startTouchHold(event: PointerEvent, target: HTMLElement) {
+		if (event.pointerType !== "touch" || !contextMenu) return;
+		clearTouchHold();
+		const held = {
 			id: event.pointerId,
-			pointerX: event.clientX,
-			pointerY: event.clientY,
-			origin: { x: rect.left, y: rect.top },
-			moved: false,
+			x: event.clientX,
+			y: event.clientY,
+			target,
+			timer: 0,
+			opened: false,
 		};
-		suppressClick = false;
+		held.timer = window.setTimeout(() => {
+			if (touchHold !== held) return;
+			held.opened = true;
+			suppressClick = true;
+			openContextMenu(held.x, held.y, held.target, false);
+		}, 650);
+		touchHold = held;
 		try {
-			handle.setPointerCapture(event.pointerId);
+			target.setPointerCapture(event.pointerId);
 		} catch {
 			/* Optional capture. */
 		}
-	});
-	handle.addEventListener("pointermove", (event: PointerEvent) => {
-		if (!gesture || event.pointerId !== gesture.id) return;
-		const dx = event.clientX - gesture.pointerX;
-		const dy = event.clientY - gesture.pointerY;
-		if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
-		gesture.moved = true;
-		setControls(false);
-		pet.dataset.dragging = "true";
-		event.preventDefault();
-		place({ x: gesture.origin.x + dx, y: gesture.origin.y + dy });
-	});
+	}
+	if (contextMenu) {
+		document.addEventListener(
+			"pointerdown",
+			(event) => {
+				if (event.target instanceof Node && !contextMenu.contains(event.target))
+					closeContextMenu();
+			},
+			true,
+		);
+		document.addEventListener(
+			"keydown",
+			(event) => {
+				if (event.key !== "Escape" || !contextMenu.matches(":popover-open"))
+					return;
+				event.preventDefault();
+				event.stopPropagation();
+				closeContextMenu();
+				contextInvoker?.focus({ preventScroll: true });
+			},
+			true,
+		);
+		contextMenu.addEventListener("click", (event) => {
+			if ((event.target as HTMLElement).closest("a")) closeContextMenu();
+		});
+		contextMenu.addEventListener("keydown", (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
+				closeContextMenu();
+				contextInvoker?.focus({ preventScroll: true });
+			} else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+				event.preventDefault();
+				contextMenu.querySelector<HTMLAnchorElement>("a")?.focus();
+			}
+		});
+		document.addEventListener("astro:before-swap", () => {
+			clearTouchHold();
+			closeContextMenu();
+		});
+	}
 	function finish(pointerId: number, cancelled: boolean) {
+		if (touchHold?.id === pointerId) {
+			if (touchHold.opened) suppressClick = true;
+			clearTouchHold();
+		}
 		if (!gesture || gesture.id !== pointerId) return;
 		const completed = gesture;
 		gesture = undefined;
 		pet.dataset.dragging = "false";
+		delete pet.dataset.dragSource;
 		if (completed.moved) {
 			if (cancelled) place(completed.origin);
 			else {
@@ -317,53 +432,132 @@ export function initializeMusicPetDrag() {
 			}
 		}
 		try {
-			if (handle.hasPointerCapture(pointerId))
-				handle.releasePointerCapture(pointerId);
+			if (completed.target.hasPointerCapture(pointerId))
+				completed.target.releasePointerCapture(pointerId);
 		} catch {
 			/* A cancelled pointer may have lost capture already. */
 		}
+		reflow();
 	}
-	handle.addEventListener("pointerup", (event: PointerEvent) =>
-		finish(event.pointerId, false),
-	);
-	handle.addEventListener("pointercancel", (event: PointerEvent) =>
-		finish(event.pointerId, true),
-	);
-	handle.addEventListener("lostpointercapture", (event: PointerEvent) =>
-		finish(event.pointerId, true),
-	);
-	handle.addEventListener(
-		"click",
-		(event) => {
-			if (!suppressClick) return;
-			suppressClick = false;
+	for (const dragHandle of dragHandles) {
+		dragHandle.addEventListener("contextmenu", (event: MouseEvent) => {
+			if (!contextMenu) return;
+			event.preventDefault();
+			openContextMenu(
+				event.clientX,
+				event.clientY,
+				dragHandle,
+				!touchHold?.opened,
+			);
+		});
+		dragHandle.addEventListener("keydown", (event: KeyboardEvent) => {
+			if (
+				event.key !== "ContextMenu" &&
+				!(event.shiftKey && event.key === "F10")
+			)
+				return;
+			if (!contextMenu) return;
 			event.preventDefault();
 			event.stopPropagation();
-		},
-		{ capture: true },
-	);
-	handle.addEventListener("keydown", (event: KeyboardEvent) => {
-		if (event.altKey || event.ctrlKey || event.metaKey) return;
-		if (event.key === "Home") {
+			const rect = dragHandle.getBoundingClientRect();
+			openContextMenu(rect.left, rect.bottom, dragHandle);
+		});
+		dragHandle.addEventListener("pointerenter", reflow);
+		dragHandle.addEventListener("pointerdown", (event: PointerEvent) => {
+			if (event.button !== 0 || event.isPrimary === false || gesture) return;
+			startTouchHold(event, dragHandle);
+			if (pet.dataset.petLocked === "true") return;
+			const rect = pet.getBoundingClientRect();
+			gesture = {
+				id: event.pointerId,
+				target: dragHandle,
+				pointerX: event.clientX,
+				pointerY: event.clientY,
+				origin: { x: rect.left, y: rect.top },
+				moved: false,
+			};
+			pet.dataset.dragSource = dragHandle === handle ? "pet" : "lyrics";
+			suppressClick = false;
+			try {
+				dragHandle.setPointerCapture(event.pointerId);
+			} catch {
+				/* Optional capture. */
+			}
+		});
+		dragHandle.addEventListener("pointermove", (event: PointerEvent) => {
+			if (touchHold?.id === event.pointerId) {
+				if (touchHold.opened) {
+					event.preventDefault();
+					return;
+				}
+				if (
+					Math.hypot(
+						event.clientX - touchHold.x,
+						event.clientY - touchHold.y,
+					) >= 5
+				)
+					clearTouchHold();
+			}
+			if (!gesture || event.pointerId !== gesture.id) return;
+			const dx = event.clientX - gesture.pointerX,
+				dy = event.clientY - gesture.pointerY;
+			if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
+			gesture.moved = true;
+			setControls(false);
+			pet.dataset.dragging = "true";
 			event.preventDefault();
-			resetPosition();
-			return;
-		}
-		const direction: Record<string, PetPosition> = {
-			ArrowLeft: { x: -1, y: 0 },
-			ArrowRight: { x: 1, y: 0 },
-			ArrowUp: { x: 0, y: -1 },
-			ArrowDown: { x: 0, y: 1 },
-		};
-		const delta = direction[event.key];
-		if (!delta) return;
-		event.preventDefault();
-		const step = event.shiftKey ? 1 : 10;
-		const rect = pet.getBoundingClientRect();
-		place({ x: rect.left + delta.x * step, y: rect.top + delta.y * step });
-		save();
-	});
+			place({ x: gesture.origin.x + dx, y: gesture.origin.y + dy });
+		});
+		dragHandle.addEventListener("pointerup", (event: PointerEvent) =>
+			finish(event.pointerId, false),
+		);
+		dragHandle.addEventListener("pointercancel", (event: PointerEvent) =>
+			finish(event.pointerId, true),
+		);
+		dragHandle.addEventListener("lostpointercapture", (event: PointerEvent) =>
+			finish(event.pointerId, true),
+		);
+		dragHandle.addEventListener(
+			"click",
+			(event) => {
+				if (!suppressClick) return;
+				suppressClick = false;
+				event.preventDefault();
+				event.stopPropagation();
+			},
+			{ capture: true },
+		);
+		dragHandle.addEventListener("keydown", (event: KeyboardEvent) => {
+			if (event.altKey || event.ctrlKey || event.metaKey) return;
+			if (event.key === "Home") {
+				event.preventDefault();
+				resetPosition();
+				return;
+			}
+			const direction: Record<string, PetPosition> = {
+				ArrowLeft: { x: -1, y: 0 },
+				ArrowRight: { x: 1, y: 0 },
+				ArrowUp: { x: 0, y: -1 },
+				ArrowDown: { x: 0, y: 1 },
+			};
+			if (pet.dataset.petLocked === "true") return;
+			const delta = direction[event.key];
+			if (!delta) return;
+			event.preventDefault();
+			const step = event.shiftKey ? 1 : 10,
+				rect = pet.getBoundingClientRect();
+			place({ x: rect.left + delta.x * step, y: rect.top + delta.y * step });
+			save();
+		});
+	}
+	pet.addEventListener("pointerenter", reflow);
+	pet.addEventListener("pointerleave", reflow);
+	// Focus-visible styles settle after the focus event has been dispatched.
+	pet.addEventListener("focusin", () => requestAnimationFrame(reflow));
+	pet.addEventListener("focusout", () => requestAnimationFrame(reflow));
 	window.addEventListener("resize", () => {
+		clearTouchHold();
+		closeContextMenu();
 		if (gesture) finish(gesture.id, false);
 		reflow();
 	});

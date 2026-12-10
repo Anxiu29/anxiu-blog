@@ -1,9 +1,9 @@
 /* Music companion; touch presentation is in journal-mobile.css. */
 .music-pet {
- --pet-base-width:166px; --pet-base-height:168px; --pet-shell-width:186px; --pet-font-size:12px;
+ --pet-base-width:124px; --pet-base-height:126px; --pet-shell-width:186px; --pet-font-size:14px;
  --pet-stage-width:calc(var(--pet-base-width) * var(--pet-scale,1));
  --pet-stage-height:calc(var(--pet-base-height) * var(--pet-scale,1));
- --pet-overlay-width:min(calc(100vw - 24px),max(var(--pet-shell-width),calc(var(--pet-stage-width) + 20px),calc(var(--pet-shell-width) * var(--pet-lyric-scale,1))));
+ --pet-overlay-width:min(calc(100vw - 24px),max(var(--pet-shell-width),calc(var(--pet-stage-width) + 20px)));
  display:none;
 }
 @media(min-width:901px) {
@@ -51,12 +51,12 @@
  @keyframes pet-head-bob { 0%,100% { transform:rotate(-3deg); } 50% { transform:rotate(3deg) translateY(-2px); } }
  @keyframes pet-notes { 0%,100% { transform:translateY(3px) rotate(-4deg); opacity:.45; } 50% { transform:translateY(-7px) rotate(7deg); opacity:.9; } }
 }
-@media(min-width:901px) and (max-width:1400px) { .music-pet { --pet-base-width:132px; --pet-base-height:138px; --pet-shell-width:148px; --pet-font-size:11px; right:12px; } .pet-controls { gap:5px; } }
+@media(min-width:901px) and (max-width:1400px) { .music-pet { --pet-base-width:100px; --pet-base-height:104px; --pet-shell-width:148px; --pet-font-size:13px; right:12px; } .pet-controls { gap:5px; } }
 @media(prefers-reduced-motion:reduce) { .music-pet *, .music-pet[data-playing="true"] * { animation:none!important; transition:none!important; } }
 
 .music-pet:focus-visible { outline:2px solid var(--pet-accent); outline-offset:5px; border-radius:20px; }
 
-/* Only the character occupies the drag box. Floating panels stay within the viewport. */
+/* The drag handle stays on the character; bounds reserve its centered panels below. */
 @media(min-width:901px) {
  .music-pet { height:var(--pet-stage-height); }
  .pet-stage { flex:0 0 var(--pet-stage-height); }
@@ -78,7 +78,7 @@
 @media(min-width:901px) {
  .pet-lyric { text-wrap:initial; }
  .pet-lyric > span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
- .pet-lyric > [data-pet-next] { margin-top:4px; font-size:.92em; opacity:.52; }
+ .pet-lyric > .pet-next-line { margin-top:4px; font-size:.92em; opacity:.52; }
  .pet-lyric > [hidden] { display:none!important; }
 }
 
@@ -87,13 +87,10 @@
 /* Bridge the small gap so moving from the cat to its controls keeps hover. */
 .music-pet::after { content:""; position:absolute; left:var(--pet-tools-left,0px); top:var(--pet-tools-bridge-top,var(--pet-stage-height)); width:var(--pet-overlay-width); height:16px; visibility:hidden; pointer-events:none; }
 .music-pet:hover::after,.music-pet:focus-visible::after,.music-pet:has(:focus-visible)::after,.music-pet[data-controls-open=true]::after { visibility:visible; pointer-events:auto; }
-/* Optical alignment of the four music buttons beneath Xiaohei. */
-.music-pet .pet-controls { translate: 12px 0; }
+/* The title and transport share the character’s center axis. */
+.music-pet .pet-controls { translate: none; }
 
 /* Size controls are separate from the transport; scaling never shrinks buttons. */
-.music-pet .pet-size-toggle { display:inline-flex; align-items:center; justify-content:center; gap:4px; width:auto; min-height:28px; margin:6px auto 0; padding:2px 8px; border:0; border-radius:8px; font:inherit; font-size:12px; color:var(--muted); background:color-mix(in srgb,var(--panel) 88%,transparent); cursor:pointer; }
-.music-pet .pet-size-toggle svg { width:15px; height:15px; }
-.music-pet .pet-size-toggle:hover { color:var(--accent); background:var(--panel); }
 .pet-settings-dialog { inset:0; margin:auto; width:min(320px,calc(100% - 32px)); max-height:calc(100dvh - 32px); padding:0; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:16px; color:var(--ink); background:var(--panel); }
 .pet-settings-dialog::backdrop { background:#10243355; }
 .pet-settings-dialog header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px 12px; border-bottom:1px solid var(--line); }
@@ -109,3 +106,56 @@
 .pet-settings-dialog footer { display:flex; flex-wrap:wrap; gap:8px; padding:0 20px 20px; }
 .pet-settings-dialog footer button { min-height:36px; padding:7px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:13px; color:var(--accent); background:var(--soft); white-space:nowrap; cursor:pointer; }
 @media(max-width:900px) { .pet-settings-dialog :is(footer button,[data-pet-settings-close]) { min-height:44px; } .pet-settings-body input { min-height:32px; } }
+
+/* Shared companion preferences, including direct visits to non-studio routes. */
+.hyde-shell .music-pet .pet-lyrics-space { width:min(calc(100vw - 24px),var(--pet-lyric-width,320px)); }
+.music-pet .pet-lyric { color:var(--pet-lyric-color,color-mix(in srgb,var(--ink) 80%,transparent)); opacity:var(--pet-lyric-opacity,1); }
+.music-pet[data-lyric-next=false] .pet-next-line { display:none!important; }
+.music-pet[data-pet-visible=false] { --pet-stage-width:0px; --pet-stage-height:0px; pointer-events:none!important; }
+.music-pet[data-pet-visible=false] :is(.pet-stage,.pet-mobile-menu,.pet-hover-tools),.music-pet[data-pet-visible=false]::before,.music-pet[data-pet-visible=false]::after { visibility:hidden!important; pointer-events:none!important; }
+.music-pet[data-pet-visible=false] .pet-lyrics-space { visibility:visible!important; opacity:1; pointer-events:none!important; }
+.music-pet[data-pet-motion=false] * { animation:none!important; }
+.music-pet[data-pet-locked=true] .pet-stage { cursor:pointer; }
+.music-pet[data-pet-tools=true] .pet-hover-tools { opacity:1; transform:none; visibility:visible; pointer-events:auto; }
+.music-pet[data-pet-tools=true] .pet-lyrics-space { visibility:hidden; }
+.music-pet[data-pet-tools=true]::after { visibility:visible; pointer-events:auto; }
+.music-pet[data-lyric-font=serif] :is(.pet-lyric,.pet-scroll-lyrics) { font-family:'Songti SC',SimSun,serif; }
+.music-pet[data-lyric-font=round] :is(.pet-lyric,.pet-scroll-lyrics) { font-family:'YouYuan','幼圆','Microsoft YaHei',sans-serif; }
+.hyde-shell .music-pet[data-lyric-layout=vertical] .pet-lyrics-space { width:max-content; max-width:min(calc(100vw - 24px),var(--pet-lyric-width,320px)); }
+.music-pet[data-lyric-layout=vertical] .pet-lyric { width:max-content; max-width:100%; display:flex; flex-direction:row-reverse; justify-content:center; gap:10px; height:min(var(--pet-vertical-height,240px),calc(100dvh - var(--pet-stage-height) - 44px)); overflow:auto; overscroll-behavior:contain; }
+.music-pet[data-lyric-layout=vertical] .pet-lyric > span { writing-mode:vertical-rl; text-orientation:mixed; white-space:normal; text-overflow:clip; max-height:100%; margin:0; overflow:auto; scrollbar-width:none; }
+.music-pet[data-lyric-layout=scroll] .pet-lyric { display:none!important; }
+.pet-scroll-lyrics { display:none; height:160px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:0 6px; color:var(--pet-lyric-color,var(--ink)); opacity:var(--pet-lyric-opacity,1); }
+.music-pet[data-lyric-layout=scroll] .pet-scroll-lyrics:not([hidden]) { display:block; }
+.pet-scroll-lyrics p { margin:8px 0; opacity:.35; font-size:calc(var(--pet-font-size) * var(--pet-lyric-scale,1.4)); line-height:1.7; overflow-wrap:anywhere; }
+.pet-scroll-lyrics p[aria-current=true] { opacity:1; font-weight:600; }
+[data-lyric-highlight=true] :is(.pet-current-line,.pet-preview-line) { background:linear-gradient(90deg,var(--pet-lyric-color,var(--accent)) var(--lyric-fill,0%),color-mix(in srgb,var(--ink) 65%,transparent) var(--lyric-fill,0%)); background-clip:text; -webkit-background-clip:text; color:transparent!important; }
+[data-lyric-highlight=true][data-lyric-layout=vertical] :is(.pet-current-line,.pet-preview-line) { background-image:linear-gradient(180deg,var(--pet-lyric-color,var(--accent)) var(--lyric-fill,0%),color-mix(in srgb,var(--ink) 65%,transparent) var(--lyric-fill,0%)); }
+.pet-settings-dialog footer a { display:inline-flex; align-items:center; min-height:36px; padding:7px 12px; border:1px solid var(--line); border-radius:8px; font-size:13px; color:var(--accent); background:var(--soft); }
+
+/* Both studio and floating companion consume the same presentation rules. */
+.music-pet [hidden] { display:none!important; }
+.music-pet .pet-scroll-lyrics .pet-scroll-row { display:block; width:100%; min-height:0; border:0; padding:0; margin:8px 0; background:none; color:inherit; font-family:inherit; font-size:calc(var(--pet-font-size) * var(--pet-lyric-scale,1.4)); font-weight:400; line-height:1.7; text-align:inherit; overflow-wrap:anywhere; opacity:.35; }
+.music-pet .pet-scroll-lyrics .pet-scroll-row[aria-current=true] { opacity:1; font-weight:600; }
+
+/* Retain the original hover area while the compact stack expands inward. */
+.music-pet[data-controls-expanded=true]::before { content:""; position:absolute; left:var(--pet-tools-left,0px); top:0; width:var(--pet-overlay-width); height:calc(var(--pet-stage-height) + 8px); pointer-events:auto; }
+.music-pet[data-controls-expanded=true] .pet-stage { z-index:1; }
+.music-pet[data-dragging=true]::before { pointer-events:none; }
+
+/* The visible lyric surface moves the same companion, even without the cat. */
+[data-music-pet].music-pet .pet-lyrics-space { pointer-events:auto!important; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+[data-music-pet]:is(:has(.pet-lyrics-space:hover),:has(.pet-lyrics-space:focus-visible),[data-drag-source=lyrics]) .pet-hover-tools { visibility:hidden!important; opacity:0!important; pointer-events:none!important; }
+[data-music-pet]:is(:has(.pet-lyrics-space:hover),:has(.pet-lyrics-space:focus-visible),[data-drag-source=lyrics]) .pet-lyrics-space { visibility:visible!important; opacity:1!important; }
+[data-music-pet][data-dragging=true] .pet-lyrics-space { cursor:grabbing; }
+[data-music-pet][data-pet-locked=true] .pet-lyrics-space { cursor:default; }
+[data-music-pet] .pet-lyrics-space:focus-visible { outline:2px solid var(--pet-accent); outline-offset:4px; border-radius:5px; }
+
+[data-music-pet] .pet-lyrics-space * { touch-action:none; }
+
+/* Context navigation stays outside the transport controls. */
+.music-pet .pet-context-menu { position:fixed; inset:auto; margin:0; width:max-content; max-width:calc(100vw - 16px); padding:6px; border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--ink); box-shadow:0 8px 28px #173c5926; pointer-events:auto; }
+.pet-context-menu a { display:flex; align-items:center; gap:8px; min-height:40px; padding:8px 12px; border-radius:7px; font-size:13px; color:var(--ink); text-decoration:none; white-space:nowrap; }
+.pet-context-menu a:is(:hover,:focus-visible) { color:var(--accent); background:var(--soft); outline:none; }
+.pet-context-menu svg { width:18px; height:18px; }
+[data-music-pet] :is(.pet-stage,.pet-lyrics-space) { -webkit-touch-callout:none; }

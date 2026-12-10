@@ -9,7 +9,7 @@ const checks = [
  'check-authoring-interactions.mjs', 'check-new-post.mjs',
  'check-journal-covers.cjs', 'check-journal-article.cjs',
  'check-journal-search.cjs', 'check-journal-archive.cjs',
- 'check-journal-todo.cjs', 'check-journal-music.cjs', 'check-music-pet-drag.cjs', 'check-music-sources.cjs', 'check-playlist-api.mjs', 'check-journal-navigation.cjs', 'check-search-loader.cjs', 'check-saved-articles.cjs', 'check-scroll-tools.cjs', 'check-public-index.mjs',
+ 'check-journal-todo.cjs', 'check-journal-music.cjs', 'check-music-pet-drag.cjs', 'check-pet-preferences.cjs', 'check-music-sources.cjs', 'check-playlist-api.mjs', 'check-journal-navigation.cjs', 'check-search-loader.cjs', 'check-saved-articles.cjs', 'check-scroll-tools.cjs', 'check-public-index.mjs',
  ...(built ? ['check-music-page.cjs','check-journal-shell.cjs'] : [])
 ];
 const builtAware = new Set(['check-article-summary.cjs','check-deployment.cjs','check-public-index.mjs','check-journal-covers.cjs','check-journal-article.cjs','check-journal-search.cjs','check-journal-archive.cjs']);

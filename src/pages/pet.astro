@@ -1,0 +1,71 @@
+---
+import JournalLayout from '@/layouts/JournalLayout.astro';
+import Icon from '@/components/journal/Icon.astro';
+import PetPresentation from '@/components/journal/PetPresentation.astro';
+import '@/styles/pet-studio.css';
+const colors=[['auto','自动'],['sky','天蓝'],['mint','薄荷'],['amber','琥珀'],['rose','蔷薇']];
+---
+<JournalLayout title="宠物与歌词" description="让小黑陪你听歌，自定义宠物、歌词与阅读体验。" active="宠物">
+ <section class="pet-studio" data-pet-studio>
+  <header class="pet-studio-heading"><div><h1>宠物与歌词</h1><p>让小黑，陪你听喜欢的歌。</p></div><a href="/music/"><Icon name="left"/>返回音乐角落</a></header>
+  <div class="pet-studio-grid">
+   <div class="pet-studio-left">
+    <section class="pet-studio-card pet-preview-card" aria-labelledby="pet-preview-title">
+     <header class="pet-card-header"><h2 id="pet-preview-title">效果预览</h2><div><label class="sr-only" for="pet-preview-source">预览内容</label><select id="pet-preview-source" data-preview-source><option value="sample">样式预览</option><option value="live">实时歌词</option></select><button type="button" data-studio-fullscreen aria-label="全屏预览" title="全屏预览"><Icon name="capture"/></button></div></header>
+     <div class="pet-studio-stage" data-studio-stage>
+      <button type="button" class="pet-fullscreen-close" data-studio-fullscreen-exit aria-label="退出全屏预览">退出全屏</button>
+      <div class="pet-preview-frame" data-preview-frame>
+       <div class="music-pet pet-preview-scope" data-pet-preview tabindex="0" aria-label="与悬浮宠物一致的实际尺寸预览"><PetPresentation preview/></div>
+      </div>
+      <span class="pet-preview-caption" data-preview-caption>原创示例 · 仅预览样式，不会播放</span>
+     </div>
+     <div class="pet-layout-options" role="group" aria-label="歌词排版"><button type="button" data-layout="horizontal" aria-pressed="true">双行横排</button><button type="button" data-layout="vertical" aria-pressed="false">文字竖排</button><button type="button" data-layout="scroll" aria-pressed="false">滚动歌词</button></div>
+     <div class="pet-studio-transport">
+      <div class="pet-studio-song"><span class="pet-studio-cover"><Icon name="music"/></span><div><strong data-studio-title>尚未播放</strong><span data-studio-artist>选择一首歌，开始同步</span></div></div>
+      <div class="pet-studio-buttons"><button type="button" data-studio-action="prev" aria-label="上一首"><Icon name="previous"/></button><button type="button" class="pet-studio-play" data-studio-action="toggle" aria-label="播放音乐"><span data-studio-play><Icon name="play"/></span><span data-studio-pause hidden><Icon name="pause"/></span></button><button type="button" data-studio-action="next" aria-label="下一首"><Icon name="next"/></button></div>
+      <div class="pet-studio-progress"><div><span data-studio-elapsed>0:00</span><span data-studio-duration>0:00</span></div><input type="range" min="0" max="1000" value="0" data-studio-seek aria-label="播放进度" disabled/></div>
+      <label class="pet-studio-volume"><Icon name="volume"/><input type="range" min="0" max="100" value="35" data-studio-volume aria-label="音量"/></label>
+     </div>
+     <p class="pet-studio-status" data-studio-status role="status">与音乐角落共用播放器，切换页面不会打断播放。</p>
+    </section>
+    <section class="pet-studio-card pet-sync-card" aria-labelledby="pet-sync-title"><h2 id="pet-sync-title">同步与阅读</h2>
+     <div class="pet-sync-row"><span>时间校准</span><div class="pet-offset-controls"><button type="button" data-offset-step="-0.5" aria-label="歌词提前半秒">−0.5秒</button><button type="button" data-offset-reset title="重置时间校准"><output data-offset-output>0.0秒</output></button><button type="button" data-offset-step="0.5" aria-label="歌词延后半秒">+0.5秒</button></div></div>
+     <p class="pet-field-help">歌词太慢用“−”，太快用“+”；调整立即生效。</p>
+     <div class="pet-sync-toggles"><label class="pet-check-row">自动跟随当前句<input type="checkbox" data-studio-follow checked role="switch"/></label><label class="pet-check-row">按句渐亮<input type="checkbox" data-pref="highlight" checked role="switch"/></label></div>
+     <div class="pet-lyric-reading-heading"><h3>完整歌词</h3><div><button type="button" data-studio-follow-current>回到当前句</button><button type="button" data-studio-copy>复制当前句</button></div></div>
+     <p class="pet-lyrics-empty" data-studio-empty>播放有同步歌词的歌曲后，这里会显示可点击跳转的完整歌词。</p>
+     <ol class="pet-studio-lyric-list" data-studio-lyrics aria-label="完整同步歌词" tabindex="0"></ol>
+     <p class="pet-field-help">渐亮根据每句的时间进度展示。</p>
+    </section>
+   </div>
+   <aside class="pet-studio-card pet-settings-card" aria-label="宠物与歌词设置">
+    <section><h2>宠物</h2>
+     <label class="pet-check-row">显示悬浮小猫<input type="checkbox" data-pref="visible" checked role="switch"/></label>
+     <p class="pet-field-help">隐藏小猫后仍可显示、拖动歌词。右键或长按小猫／歌词，可打开设置页。</p>
+     <label class="pet-check-row">动画陪伴<input type="checkbox" data-pref="animations" checked role="switch"/></label>
+     <label class="pet-range-row"><span>小猫大小<output data-pref-output="petScale">100%</output></span><input type="range" min="40" max="120" step="10" value="100" data-pref="petScale"/></label>
+     <label class="pet-check-row">锁定位置<input type="checkbox" data-pref="locked" role="switch"/></label>
+     <label class="pet-check-row">始终显示播放控制<input type="checkbox" data-pref="controls" role="switch"/></label>
+     <button type="button" class="pet-text-action" data-studio-position-reset>回到右下角</button>
+    </section>
+    <section><h2>歌词</h2>
+     <label class="pet-check-row">显示悬浮歌词<input type="checkbox" data-studio-lyrics-visible checked role="switch"/></label>
+     <label class="pet-range-row"><span>歌词大小<output data-pref-output="lyricScale">140%</output></span><input type="range" min="100" max="240" step="10" value="140" data-pref="lyricScale"/></label>
+     <label class="pet-select-row">字体<select data-pref="font"><option value="sans">系统字体</option><option value="serif">宋体 · 诗意</option><option value="round">圆体 · 轻盈</option></select></label>
+     <fieldset class="pet-color-options"><legend>颜色</legend><div>{colors.map(([value,label])=><button type="button" data-color={value} aria-pressed={value==='auto'?'true':'false'}><i aria-hidden="true"/>{label}</button>)}</div></fieldset>
+     <label class="pet-range-row"><span>不透明度<output data-pref-output="opacity">100%</output></span><input type="range" min="30" max="100" step="5" value="100" data-pref="opacity"/></label>
+     <label class="pet-check-row">预览下一句<input type="checkbox" data-pref="nextLine" checked role="switch"/></label>
+     <details class="pet-advanced"><summary>更多排版设置</summary>
+      <label class="pet-range-row"><span>歌词宽度<output data-pref-output="width">320px</output></span><input type="range" min="180" max="600" step="20" value="320" data-pref="width"/></label>
+      <label class="pet-range-row"><span>竖排高度<output data-pref-output="verticalHeight">240px</output></span><input type="range" min="120" max="400" step="20" value="240" data-pref="verticalHeight"/></label>
+     </details>
+    </section>
+    <footer><span data-settings-status role="status">设置自动保存在本机</span><button type="button" data-studio-reset>恢复默认</button></footer>
+   </aside>
+  </div>
+ </section>
+</JournalLayout>
+<script>
+ import { initializePetStudio } from '@/scripts/pet-studio';
+ initializePetStudio();document.addEventListener('astro:page-load',initializePetStudio);
+</script>
