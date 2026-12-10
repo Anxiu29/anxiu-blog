@@ -97,6 +97,15 @@ export const projectNotes = [
 ];
 
 export const toolNavigationLinks = [
-  ["HID 指令调试工具", "/tools/hid/", "组帧、发送指令与回包解析"],
-  ["全部工具", "/tools/", "查看在线工具、脚本与应用"],
+	["HID 指令调试工具", "/tools/hid/", "组帧、发送指令与回包解析"],
+	[
+		"WebHID 抓包脚本",
+		"/tools/webhid-workbench/",
+		"记录网页报文、保存快照并导出 JSON",
+	],
+	[
+		"RK 键位对齐工具",
+		"/tools/key-align/",
+		"对照键盘背景图调整位置、尺寸与布局",
+	],
 ] as const;

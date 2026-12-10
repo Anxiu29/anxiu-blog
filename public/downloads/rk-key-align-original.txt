@@ -643,6 +643,13 @@ export const stripLegacySizeClasses = (style: string): string => {
 
             <div class="rk-align-card">
                 <div><b>全部按键</b>（共用 .key）</div>
+                <div class="rk-align-row" aria-label="全部按键位置">
+                    位置
+                    <button type="button" @click="nudgeAllKeys(0, -step)">↑ 上</button>
+                    <button type="button" @click="nudgeAllKeys(0, step)">↓ 下</button>
+                    <button type="button" @click="nudgeAllKeys(-step, 0)">← 左</button>
+                    <button type="button" @click="nudgeAllKeys(step, 0)">→ 右</button>
+                </div>
                 <div class="rk-align-row">
                     width
                     <button type="button" @click="nudgeBaseWidth(-step)">−</button>
@@ -1399,6 +1406,27 @@ const onKeylineInput = (prop: 'top' | 'left', e: Event) => {
     injectSizeCss();
 };
 
+const nudgeAllKeys = (dx: number, dy: number) => {
+    const moved = new Set<string>();
+    for (const line of keyMatrix.value) {
+        const cls = lineClassOf(line);
+        if (cls && moved.has(cls)) continue;
+        if (cls) moved.add(cls);
+        if (cls && keylineUsesCssPos(cls)) {
+            if (dx) keylineLeftByClass[cls] = num(displayKeyline(cls, 'left') + dx);
+            if (dy) keylineTopByClass[cls] = num(displayKeyline(cls, 'top') + dy);
+        } else if (cls) {
+            if (dx) applyFlexKeyline(cls, 'left', dx);
+            if (dy) applyFlexKeyline(cls, 'top', dy);
+        } else {
+            // Unnamed flow rows still participate in whole-keyboard movement.
+            if (dx && line.keys[0]) line.keys[0].offset = num(num(line.keys[0].offset) + dx);
+            if (dy) for (const key of line.keys) key.offsetY = num(num(key.offsetY) + dy);
+        }
+    }
+    injectSizeCss();
+};
+
 const nudgeOffset = (dx: number) => {
     forEachSelected((k) => {
         const line = findLine(k.index);
@@ -1645,9 +1673,14 @@ const onDragEnd = () => {
 
 const onKeydown = (e: KeyboardEvent) => {
     if (!active.value) return;
-    const tag = (e.target as HTMLElement)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
+    const handled = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']', ';', "'", 'Escape'].includes(e.key)
+        || (plain && ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyB', 'KeyV'].includes(e.code));
+    if (!handled) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         nudgeOffset(e.key === 'ArrowLeft' ? -step.value : step.value);
@@ -1679,11 +1712,11 @@ onMounted(() => {
     if (!isDev) return;
     restore();
     window.addEventListener('click', onCaptureClick, true);
-    window.addEventListener('keydown', onKeydown);
+    window.addEventListener('keydown', onKeydown, true);
 });
 onBeforeUnmount(() => {
     window.removeEventListener('click', onCaptureClick, true);
-    window.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('keydown', onKeydown, true);
     window.removeEventListener('mousemove', onDragMove);
     window.removeEventListener('mouseup', onDragEnd);
     window.removeEventListener('mousemove', onResizeMove);
