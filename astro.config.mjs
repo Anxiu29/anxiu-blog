@@ -1,4 +1,5 @@
 import { setMaxListeners } from "node:events";
+import { authoringDevPlugin } from "./server/authoring-dev.mjs";
 import { unified } from "@astrojs/markdown-remark";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
@@ -234,7 +235,7 @@ export default defineConfig({
 		}),
 	},
 	vite: {
-		plugins: [tailwindcss()],
+		plugins: [tailwindcss(), authoringDevPlugin()],
 		preview: { proxy: { "/api/music-playlist": { target: "https://anxiu-blog.vercel.app", changeOrigin: true, rewrite: path => path.replace("/api/music-playlist/", "/api/music-playlist") } } },
 		server: {
 			proxy: { "/api/music-playlist": { target: "https://anxiu-blog.vercel.app", changeOrigin: true, rewrite: path => path.replace("/api/music-playlist/", "/api/music-playlist") } },

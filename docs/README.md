@@ -3,7 +3,8 @@
 当前维护说明与历史记录分开存放。下列说明以仓库当前实现为准，不将旧测试结果当作今天的服务状态。
 
 - [当前功能、验证与发布状态](./site-status.md)
-- [写作与内容维护](./authoring.md)
+- [网页写作后台与登录配置](./web-authoring.md)
+- [本地写作与内容维护](./authoring.md)
 - [音乐、个人歌单、宠物与歌词](./music-player.md)
 - [ChronoFrame 本机相册](./chronoframe-local.md)
 - [机械轴 AP V1.0.3 协议维护](./hid-mechanical-ap.md)

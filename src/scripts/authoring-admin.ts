@@ -1,0 +1,685 @@
+type Article = {
+	path: string;
+	title: string;
+	published: string;
+	description: string;
+	category: string;
+	tags: string[];
+	image: string;
+	imageAlt: string;
+	body: string;
+	draft: boolean;
+	summary: string;
+	summarySource: string;
+	summaryHash?: string;
+	readOnly?: string;
+};
+type Post = Pick<Article, "path" | "title" | "published" | "readOnly"> & {
+	draft: boolean | null;
+};
+type Session = {
+	configured: boolean;
+	authenticated: boolean;
+	csrf?: string;
+	login?: string;
+	repo?: string;
+	branch?: string;
+	repositoryPrivate?: boolean;
+	missing?: string[];
+	message?: string;
+};
+type Saved = { article: Article; sha: string; commitUrl?: string };
+
+export function initializeAuthoringAdmin() {
+	const get = <T extends HTMLElement = HTMLElement>(name: string) => {
+		const node = document.querySelector<T>(`[data-admin-${name}]`);
+		if (!node) throw Error(`缺少写作控件：${name}`);
+		return node;
+	};
+	const form = get<HTMLFormElement>("form");
+	const field = (name: string) =>
+		form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement;
+	const body = field("body") as HTMLTextAreaElement;
+	const review = field("summaryReviewed") as HTMLInputElement;
+	const dialog = get<HTMLDialogElement>("publish-dialog");
+	const welcome = get("welcome");
+	const workspace = get("workspace");
+	const editor = get("editor");
+	const list = get("post-list");
+	const feedback = get("feedback");
+	let session: Session = { configured: false, authenticated: false };
+	let posts: Post[] = [];
+	let base: Article | undefined;
+	let sha: string | null = null;
+	let dirty = false;
+	let busy = false;
+	let loadingPost = false;
+	let revision = 0;
+	let nextOffset: number | null = null;
+	let total = 0;
+	let coverUrl = "";
+	let previewVersion = 0;
+	let automaticPath = "";
+	const message = (text: string, error = false) => {
+		feedback.textContent = text;
+		feedback.dataset.error = String(error);
+	};
+	function snapshot() {
+		return {
+			path: field("path").value.trim(),
+			title: field("title").value,
+			published: field("published").value,
+			description: field("description").value,
+			category: field("category").value,
+			tags: field("tags")
+				.value.split(/[,，]/)
+				.map((t) => t.trim())
+				.filter(Boolean),
+			image: field("image").value,
+			imageAlt: field("imageAlt").value,
+			body: body.value,
+			summary: field("summary").value,
+			summarySource: field("summarySource").value,
+			summaryReviewed: review.checked,
+			sha,
+		};
+	}
+	async function api<T>(action: string, input?: unknown): Promise<T> {
+		if (input !== undefined) {
+			const state = await fetch("/api/authoring/session", {
+				cache: "no-store",
+				credentials: "same-origin",
+			});
+			const latest = (await state.json()) as Session;
+			if (!latest.authenticated)
+				throw Error(
+					"登录已过期，请使用右上角“重新登录”，完成后重试。编辑内容仍保留。",
+				);
+			session = latest;
+		}
+		const response = await fetch(`/api/authoring/${action}`, {
+			method: input === undefined ? "GET" : "POST",
+			cache: "no-store",
+			credentials: "same-origin",
+			headers:
+				input === undefined
+					? {}
+					: {
+							"Content-Type": "application/json",
+							"X-Admin-CSRF": session.csrf || "",
+						},
+			...(input === undefined ? {} : { body: JSON.stringify(input) }),
+			signal: AbortSignal.timeout(40000),
+		});
+		let data: T & { error?: string };
+		try {
+			data = await response.json();
+		} catch {
+			throw Error(
+				"后台接口暂不可用，请检查部署或本地开发服务。编辑内容仍保留。",
+			);
+		}
+		if (!response.ok)
+			throw Error(data.error || "操作失败，请保留编辑内容后重试。");
+		return data;
+	}
+	function setBusy(value: boolean) {
+		busy = value;
+		controls();
+	}
+	function controls() {
+		const readOnly = Boolean(base?.readOnly);
+		for (const control of Array.from(form.elements)) {
+			if (
+				control instanceof HTMLInputElement ||
+				control instanceof HTMLTextAreaElement
+			) {
+				control.readOnly =
+					readOnly || loadingPost || (control.name === "path" && Boolean(sha));
+				if (control.type === "checkbox")
+					(control as HTMLInputElement).disabled = readOnly || loadingPost;
+			}
+		}
+		for (const button of document.querySelectorAll<HTMLButtonElement>(
+			"[data-admin-format]",
+		))
+			button.disabled = readOnly || loadingPost;
+		for (const name of [
+			"save",
+			"publish",
+			"withdraw",
+			"cover-upload",
+			"body-upload",
+		])
+			get<HTMLButtonElement>(name).disabled = busy || readOnly;
+		for (const name of ["new", "empty-new", "refresh", "more", "logout"])
+			get<HTMLButtonElement>(name).disabled = busy;
+		for (const button of list.querySelectorAll<HTMLButtonElement>("button"))
+			button.disabled = busy;
+		get("save").hidden = base?.draft === false;
+		get("withdraw").hidden = !sha || base?.draft !== false;
+		get("publish").textContent =
+			base?.draft === false ? "更新发布" : "发布文章";
+		get("save-state").textContent = busy
+			? "正在处理…"
+			: dirty
+				? "有未保存修改"
+				: sha
+					? "已保存到 GitHub"
+					: "尚未保存";
+	}
+	function markDirty() {
+		dirty = true;
+		revision++;
+		previewVersion++;
+		controls();
+		get("word-count").textContent =
+			`${Array.from(body.value).length.toLocaleString()} 字符`;
+	}
+	function allowLeave() {
+		return !dirty || window.confirm("当前有未保存修改，确定离开这篇文章吗？");
+	}
+	function renderList() {
+		const query = get<HTMLInputElement>("search").value.trim().toLowerCase();
+		const filter = get<HTMLSelectElement>("filter").value;
+		const shown = posts.filter(
+			(p) =>
+				(filter === "all" ||
+					(filter === "draft" && p.draft === true) ||
+					(filter === "published" && p.draft === false)) &&
+				(!query || `${p.title} ${p.path}`.toLowerCase().includes(query)),
+		);
+		list.replaceChildren();
+		for (const post of shown) {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.dataset.adminPost = post.path;
+			button.setAttribute(
+				"aria-current",
+				String(Boolean(sha) && base?.path === post.path),
+			);
+			button.disabled = busy;
+			const title = document.createElement("strong");
+			const meta = document.createElement("small");
+			const badge = document.createElement("em");
+			title.textContent = post.title || post.path;
+			badge.textContent = post.readOnly
+				? "只读"
+				: post.draft === true
+					? "草稿"
+					: post.draft === false
+						? "已发布"
+						: "待检查";
+			badge.dataset.draft = String(post.draft);
+			meta.append(
+				badge,
+				document.createTextNode(`${post.published || ""} · ${post.path}`),
+			);
+			button.append(title, meta);
+			button.addEventListener("click", () => void openPost(post.path));
+			list.append(button);
+		}
+		get("count").textContent = String(total);
+		get("list-status").textContent = shown.length
+			? `已加载 ${posts.length} / ${total} 篇`
+			: posts.length
+				? "没有找到匹配的文章。"
+				: "还没有文章，从新的记录开始。";
+		get("more").hidden = nextOffset === null;
+	}
+	async function loadPosts(more = false) {
+		if (busy) return;
+		setBusy(true);
+		get("list-status").textContent = "正在读取文章…";
+		try {
+			const data = await api<{
+				posts: Post[];
+				total: number;
+				nextOffset: number | null;
+			}>(`posts${more ? `?offset=${nextOffset}` : ""}`);
+			posts = more ? [...posts, ...data.posts] : data.posts;
+			total = data.total;
+			nextOffset = data.nextOffset;
+			renderList();
+		} catch (error) {
+			get("list-status").textContent = (error as Error).message;
+		} finally {
+			setBusy(false);
+		}
+	}
+	function showEditor(article: Article, version: string | null) {
+		base = article;
+		automaticPath = "";
+		sha = version;
+		dirty = false;
+		revision++;
+		previewVersion++;
+		form.reset();
+		for (const name of [
+			"path",
+			"title",
+			"published",
+			"description",
+			"category",
+			"image",
+			"imageAlt",
+			"body",
+			"summary",
+			"summarySource",
+		])
+			field(name).value = String(article[name as keyof Article] ?? "");
+		field("tags").value = article.tags.join(", ");
+		review.checked = false;
+		for (const control of Array.from(form.elements))
+			if (
+				control instanceof HTMLInputElement ||
+				control instanceof HTMLTextAreaElement
+			) {
+				control.readOnly = Boolean(article.readOnly);
+				if (control.type === "checkbox")
+					(control as HTMLInputElement).disabled = Boolean(article.readOnly);
+			}
+		(field("path") as HTMLInputElement).readOnly =
+			Boolean(version) || Boolean(article.readOnly);
+		get("readonly").hidden = !article.readOnly;
+		get("readonly").textContent = article.readOnly || "";
+		get("public-notice").hidden = session.repositoryPrivate === true;
+		get("editor-mode").textContent = version
+			? article.draft
+				? "草稿"
+				: "已发布文章"
+			: "新文章";
+		get("empty").hidden = true;
+		editor.hidden = false;
+		get("commit").hidden = true;
+		message("");
+		get("word-count").textContent =
+			`${Array.from(body.value).length.toLocaleString()} 字符`;
+		const preview = get<HTMLImageElement>("cover-preview");
+		preview.hidden = true;
+		preview.removeAttribute("src");
+		if (coverUrl) {
+			URL.revokeObjectURL(coverUrl);
+			coverUrl = "";
+		}
+		switchTab("edit");
+		controls();
+		renderList();
+	}
+	function newPost() {
+		if (busy || !allowLeave()) return;
+		const today = new Date();
+		const date = [
+			today.getFullYear(),
+			String(today.getMonth() + 1).padStart(2, "0"),
+			String(today.getDate()).padStart(2, "0"),
+		].join("-");
+		showEditor(
+			{
+				path: "",
+				title: "",
+				published: date,
+				description: "",
+				category: "",
+				tags: [],
+				image: "",
+				imageAlt: "",
+				body: "",
+				draft: true,
+				summary: "",
+				summarySource: "",
+			},
+			null,
+		);
+		field("title").focus();
+	}
+	async function openPost(path: string) {
+		if (busy || !allowLeave()) return;
+		loadingPost = true;
+		setBusy(true);
+		try {
+			const data = await api<Saved>(`post?path=${encodeURIComponent(path)}`);
+			showEditor(data.article, data.sha);
+		} catch (error) {
+			get("list-status").textContent = (error as Error).message;
+			if (!editor.hidden) message((error as Error).message, true);
+		} finally {
+			loadingPost = false;
+			setBusy(false);
+		}
+	}
+	async function save(draft: boolean) {
+		if (busy || base?.readOnly || !form.reportValidity()) return;
+		const input = { ...snapshot(), draft };
+		const atRevision = revision;
+		setBusy(true);
+		message(draft ? "正在保存草稿到 GitHub…" : "正在提交文章，请稍候…");
+		try {
+			const saved = await api<Saved>("post", input);
+			sha = saved.sha;
+			base = saved.article;
+			const at = posts.findIndex((p) => p.path === saved.article.path);
+			const item = {
+				path: saved.article.path,
+				title: saved.article.title,
+				published: saved.article.published,
+				draft: saved.article.draft,
+				readOnly: saved.article.readOnly,
+			};
+			if (at < 0) {
+				posts.unshift(item);
+				total++;
+			} else posts[at] = item;
+			if (revision === atRevision) showEditor(saved.article, saved.sha);
+			else {
+				(field("path") as HTMLInputElement).readOnly = true;
+				field("path").value = saved.article.path;
+				dirty = true;
+				renderList();
+			}
+			const link = get<HTMLAnchorElement>("commit");
+			if (saved.commitUrl && /^https:\/\/github\.com\//.test(saved.commitUrl)) {
+				link.href = saved.commitUrl;
+				link.hidden = false;
+			}
+			message(
+				draft
+					? "草稿已保存到 GitHub。" +
+							(dirty ? "仍有新的修改尚未保存。" : "不会生成公开文章页面。")
+					: "文章已提交到 GitHub，等待 Vercel 构建后上线。" +
+							(dirty ? "仍有新的修改尚未保存。" : ""),
+			);
+		} catch (error) {
+			message((error as Error).message, true);
+		} finally {
+			setBusy(false);
+		}
+	}
+	function preparePublish() {
+		if (busy || base?.readOnly || !form.reportValidity()) return;
+		const value = snapshot();
+		const unchanged =
+			base &&
+			base.title.trim() === value.title.trim() &&
+			base.body.trim() === value.body.trim() &&
+			base.summary.trim() === value.summary.trim() &&
+			base.summarySource.trim() === value.summarySource.trim();
+		if (
+			value.summary.trim().length < 20 ||
+			!value.summarySource.trim() ||
+			(!value.summaryReviewed && !(unchanged && base?.summaryHash))
+		) {
+			const summaryDetails =
+				form.querySelector<HTMLDetailsElement>(".admin-summary");
+			if (summaryDetails) summaryDetails.open = true;
+			message(
+				"发布前请填写 20–400 字的 AI 摘要、实际来源，并核对与当前正文一致。",
+				true,
+			);
+			field(
+				value.summary.trim().length < 20 ? "summary" : "summarySource",
+			).focus();
+			return;
+		}
+		get("publish-description").textContent = `${value.title} · ${value.path}`;
+		dialog.showModal();
+	}
+	function switchTab(mode: "edit" | "preview") {
+		for (const tab of document.querySelectorAll<HTMLButtonElement>(
+			"[data-admin-tab]",
+		)) {
+			const selected = tab.dataset.adminTab === mode;
+			tab.setAttribute("aria-selected", String(selected));
+			tab.tabIndex = selected ? 0 : -1;
+		}
+		get("edit-panel").hidden = mode !== "edit";
+		get("preview-panel").hidden = mode !== "preview";
+		if (mode === "preview") void preview();
+		else previewVersion++;
+	}
+	async function preview() {
+		const version = ++previewVersion;
+		get("preview-status").textContent = "正在生成预览…";
+		try {
+			const data = await api<{ html: string }>("preview", { body: body.value });
+			if (version !== previewVersion) return;
+			get<HTMLIFrameElement>("preview-frame").srcdoc =
+				`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: blob:; style-src 'unsafe-inline';"><style>body{font:15px/1.95 system-ui,sans-serif;color:#293b49;max-width:780px;padding:20px;margin:auto;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap;background:#f2f5f8;padding:16px;border-radius:8px}blockquote{margin-left:0;border-left:3px solid #80b8d0;padding-left:16px;color:#758592}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:8px}a{color:#247fa5}h1,h2,h3{line-height:1.6}</style></head><body>${data.html}</body></html>`;
+			get("preview-status").textContent = "普通 Markdown 预览已更新。";
+		} catch (error) {
+			if (version === previewVersion)
+				get("preview-status").textContent = (error as Error).message;
+		}
+	}
+	function insert(before: string, after = "", fallback = "") {
+		if (base?.readOnly || loadingPost) return;
+		review.checked = false;
+		const start = body.selectionStart;
+		const end = body.selectionEnd;
+		const text = body.value.slice(start, end) || fallback;
+		body.setRangeText(before + text + after, start, end, "end");
+		body.focus();
+		markDirty();
+	}
+	let uploadKind: "cover" | "body" = "body";
+	const upload = get<HTMLInputElement>("upload");
+	function chooseImage(kind: "cover" | "body") {
+		if (busy || base?.readOnly) return;
+		uploadKind = kind;
+		upload.click();
+	}
+	upload.addEventListener("change", async () => {
+		const file = upload.files?.[0];
+		const kind = uploadKind;
+		upload.value = "";
+		if (!file) return;
+		if (
+			file.size > 2 * 1024 * 1024 ||
+			!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
+				file.type,
+			)
+		) {
+			message("请选择不超过 2MB 的 PNG、JPEG、GIF 或 WebP 图片。", true);
+			return;
+		}
+		setBusy(true);
+		message("正在上传图片到仓库…");
+		try {
+			const content = await new Promise<string>((resolve, reject) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve(String(reader.result).split(",")[1]);
+				reader.onerror = () => reject(Error("无法读取这张图片。"));
+				reader.readAsDataURL(file);
+			});
+			const data = await api<{ url: string }>("image", {
+				content,
+				type: file.type,
+			});
+			if (kind === "cover") {
+				field("image").value = data.url;
+				if (coverUrl) URL.revokeObjectURL(coverUrl);
+				coverUrl = URL.createObjectURL(file);
+				get<HTMLImageElement>("cover-preview").src = coverUrl;
+				get("cover-preview").hidden = false;
+				markDirty();
+			} else insert("![图片说明](", ")", data.url);
+			message(
+				"图片已保存到仓库；请继续保存文章，站内图片地址需等待构建后生效。",
+			);
+		} catch (error) {
+			message((error as Error).message, true);
+		} finally {
+			setBusy(false);
+		}
+	});
+	form.addEventListener("submit", (event) => event.preventDefault());
+	form.addEventListener("input", (event) => {
+		const target = event.target as HTMLInputElement;
+		if (["title", "body", "summary", "summarySource"].includes(target.name))
+			review.checked = false;
+		if (
+			target.name === "title" &&
+			!sha &&
+			(!field("path").value.trim() || field("path").value === automaticPath)
+		) {
+			const slug = target.value
+				.trim()
+				.replace(/[^\p{L}\p{N}_-]+/gu, "-")
+				.replace(/^-+|-+$/g, "")
+				.slice(0, 70);
+			automaticPath = slug ? `${slug}.md` : "";
+			field("path").value = automaticPath;
+		}
+		markDirty();
+	});
+	get("save").addEventListener("click", () => void save(true));
+	get("publish").addEventListener("click", preparePublish);
+	get("publish-cancel").addEventListener("click", () => dialog.close());
+	get("publish-confirm").addEventListener("click", () => {
+		dialog.close();
+		void save(false);
+	});
+	get("withdraw").addEventListener("click", () => {
+		if (
+			!busy &&
+			window.confirm(
+				"撤回后文章将改为草稿，需等待构建后从博客移除。确定继续吗？",
+			)
+		)
+			void save(true);
+	});
+	get("new").addEventListener("click", newPost);
+	get("empty-new").addEventListener("click", newPost);
+	get("refresh").addEventListener("click", () => void loadPosts());
+	get("more").addEventListener("click", () => void loadPosts(true));
+	get("search").addEventListener("input", renderList);
+	get("filter").addEventListener("change", renderList);
+	get("cover-upload").addEventListener("click", () => chooseImage("cover"));
+	get("body-upload").addEventListener("click", () => chooseImage("body"));
+	for (const tab of document.querySelectorAll<HTMLButtonElement>(
+		"[data-admin-tab]",
+	)) {
+		tab.addEventListener("click", () =>
+			switchTab(tab.dataset.adminTab as "edit" | "preview"),
+		);
+		tab.addEventListener("keydown", (event) => {
+			if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+				event.preventDefault();
+				const other = document.querySelector<HTMLButtonElement>(
+					`[data-admin-tab="${tab.dataset.adminTab === "edit" ? "preview" : "edit"}"]`,
+				);
+				other?.focus();
+				other?.click();
+			}
+		});
+	}
+	for (const button of document.querySelectorAll<HTMLButtonElement>(
+		"[data-admin-format]",
+	))
+		button.addEventListener("click", () => {
+			const formats: Record<string, [string, string, string]> = {
+				heading: ["\n## ", "\n", "小标题"],
+				bold: ["**", "**", "文字"],
+				quote: ["\n> ", "\n", "引用文字"],
+				code: ["\n```\n", "\n```\n", "代码"],
+				link: ["[", "](https://example.com)", "链接文字"],
+			};
+			const format = formats[button.dataset.adminFormat || ""];
+			if (format) insert(...format);
+		});
+	get("download").addEventListener("click", () => {
+		const url = URL.createObjectURL(
+			new Blob([body.value], { type: "text/markdown;charset=utf-8" }),
+		);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = field("path").value.split("/").pop() || "draft.md";
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	});
+	get("logout").addEventListener("click", async () => {
+		if (busy || !allowLeave()) return;
+		setBusy(true);
+		try {
+			await api("logout", {});
+			dirty = false;
+			window.location.assign("/admin/");
+		} catch (error) {
+			message((error as Error).message, true);
+			setBusy(false);
+		}
+	});
+	window.addEventListener("beforeunload", (event) => {
+		if (dirty) {
+			event.preventDefault();
+			Reflect.set(event, "returnValue", "");
+		}
+	});
+	document
+		.querySelector(".admin-header-actions>a")
+		?.addEventListener("click", (event) => {
+			if (busy || !allowLeave()) event.preventDefault();
+		});
+	document.querySelector(".admin-brand")?.addEventListener("click", (event) => {
+		if (busy || !allowLeave()) event.preventDefault();
+	});
+	document.addEventListener("keydown", (event) => {
+		if (
+			(event.ctrlKey || event.metaKey) &&
+			event.key.toLowerCase() === "s" &&
+			!editor.hidden
+		) {
+			event.preventDefault();
+			if (base?.draft === false) preparePublish();
+			else void save(true);
+		}
+	});
+	async function start() {
+		try {
+			session = await api<Session>("session");
+			if (session.authenticated) {
+				welcome.hidden = true;
+				workspace.hidden = false;
+				get("user").textContent = session.login || "";
+				get("user").hidden = false;
+				get("logout").hidden = false;
+				get("repo").textContent =
+					`${session.repo || ""} · ${session.branch || ""}`;
+				const relogin = document.createElement("a");
+				relogin.href = "/api/authoring/login";
+				relogin.target = "_blank";
+				relogin.rel = "noopener noreferrer";
+				relogin.textContent = "重新登录";
+				document
+					.querySelector(".admin-header-actions")
+					?.insertBefore(relogin, get("logout"));
+				await loadPosts();
+				return;
+			}
+			const connection = get("connection");
+			connection.textContent = session.configured
+				? "只允许已配置的管理员账号访问。"
+				: session.message || "后台尚未配置。";
+			get("login").hidden = !session.configured;
+			get("setup").hidden = session.configured;
+			get("callback").textContent =
+				`${window.location.origin}/api/authoring/callback`;
+			get("missing").replaceChildren();
+			for (const name of session.missing || []) {
+				const li = document.createElement("li");
+				li.textContent = name;
+				get("missing").append(li);
+			}
+			const auth = new URL(window.location.href).searchParams.get("auth");
+			if (auth)
+				connection.textContent =
+					auth === "denied"
+						? "这个 GitHub 账号没有管理员或仓库权限，请切换为已配置的账号。"
+						: "登录未完成或验证已过期，请重新登录。";
+		} catch {
+			get("connection").textContent =
+				"后台连接失败，请检查网络或部署配置后刷新重试。";
+		}
+	}
+	void start();
+}

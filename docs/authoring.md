@@ -1,6 +1,6 @@
 # 博客本地写作
 
-当前公开页面使用 `JournalLayout`。Markdown/MDX 沿用现有 Astro、Expressive Code、提示块和数学公式管线；下列组件无需新增依赖。本站没有在线写入后台，保存文件、构建和发布是不同操作。
+当前公开页面使用 `JournalLayout`。Markdown/MDX 沿用现有 Astro、Expressive Code、提示块和数学公式管线；下列组件无需新增依赖。网站已增加 `/admin/` 网页写作后台，需要配置 GitHub OAuth 后登录；设置方法见[网页写作说明](./web-authoring.md)。下面的本地写作流程仍可使用，保存文件、构建和发布是不同操作。
 
 ## 创建草稿
 

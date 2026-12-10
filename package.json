@@ -8,7 +8,7 @@
     "check": "astro check",
     "build:hid": "pnpm --dir tools/readdevice install --frozen-lockfile && pnpm --dir tools/readdevice run build",
     "build": "pnpm run build:hid && node scripts/generate-icons.js && tsx scripts/generate-lqips.ts && astro build && tsx scripts/subset-fonts.ts && node scripts/finalize-public-index.mjs dist && pagefind --site dist --root-selector \"[data-pagefind-body]\"",
-    "preview": "astro preview",
+    "preview": "node scripts/preview-authoring.mjs",
     "astro": "astro",
     "type-check": "tsc --noEmit --isolatedDeclarations",
     "new-post": "node scripts/new-post.js",
@@ -77,7 +77,8 @@
     "svelte": "^5.56.9",
     "typescript": "^5.9.2",
     "unist-util-visit": "^5.1.0",
-    "wrangler": "^4.123.0"
+    "wrangler": "^4.123.0",
+    "yaml": "2.9.0"
   },
   "devDependencies": {
     "@astrojs/ts-plugin": "^1.10.10",

@@ -1,0 +1,48 @@
+---
+import '@/styles/authoring-admin.css';
+---
+<!doctype html>
+<html lang="zh-CN">
+ <head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow"/><meta name="referrer" content="no-referrer"/>
+  <meta name="description" content="安秀博客的私人写作与文章管理空间。"/>
+  <title>写作间 · 安秀博客</title><link rel="icon" href="/favicon/site-clover.svg"/>
+ </head>
+ <body>
+  <header class="admin-header"><a href="/" class="admin-brand"><img src="/branding/avatar.jpg" width="36" height="36" alt=""/><span>安秀<small>写作间</small></span></a><div class="admin-header-actions"><a href="/">返回博客 <span aria-hidden="true">↗</span></a><span data-admin-user hidden></span><button type="button" data-admin-logout hidden>退出登录</button></div></header>
+  <main id="admin-main">
+   <section class="admin-welcome" data-admin-welcome>
+    <div class="admin-welcome-copy"><p class="admin-eyebrow">ANXIU · WRITING ROOM</p><h1>把想法，写成文章。</h1><p>留住一次折腾，写清一个问题。<br/>在这里整理文章、保存草稿，让记录慢慢生长。</p><div class="admin-welcome-tags"><span>Markdown 写作</span><span>文章预览</span><span>Git 版本记录</span></div></div>
+    <section class="admin-login-card" aria-labelledby="admin-login-title"><span class="admin-card-mark" aria-hidden="true">✎</span><h2 id="admin-login-title">回到你的写作空间</h2><p>使用管理员 GitHub 账号登录，<br/>继续你的下一篇记录。</p><a class="admin-primary admin-login" href="/api/authoring/login" data-admin-login hidden>使用 GitHub 登录 <span aria-hidden="true">→</span></a><p class="admin-connection" data-admin-connection role="status">正在检查后台连接…</p>
+     <details class="admin-setup" data-admin-setup hidden open><summary>首次使用：完成登录配置</summary><ol><li>创建 GitHub OAuth App，将回调地址设置为：<code data-admin-callback></code></li><li>在 Vercel 配置下列环境变量，并限制为自己的 GitHub 账号。</li><li>重新部署后返回这里登录。密钥只填在部署设置中。</li></ol><ul data-admin-missing></ul><a href="https://github.com/settings/developers" target="_blank" rel="noopener noreferrer">打开 GitHub 应用设置 ↗</a></details>
+    </section>
+   </section>
+   <section class="admin-workspace" data-admin-workspace hidden aria-label="文章管理与编辑">
+    <aside class="admin-library"><div class="admin-library-heading"><div><p class="admin-eyebrow">YOUR STORIES</p><h1>文章 <span data-admin-count>0</span></h1></div><button type="button" class="admin-primary" data-admin-new>＋ 新文章</button></div><label class="admin-search"><span class="sr-only">搜索已加载文章</span><input type="search" placeholder="搜索标题或路径" data-admin-search maxlength="100"/></label><div class="admin-library-filter"><label><span class="sr-only">文章状态</span><select data-admin-filter><option value="all">全部文章</option><option value="draft">草稿</option><option value="published">已发布</option></select></label><button type="button" data-admin-refresh>刷新列表</button></div><p class="admin-library-status" data-admin-list-status role="status">正在读取文章…</p><nav class="admin-post-list" data-admin-post-list aria-label="文章列表"></nav><button type="button" class="admin-more" data-admin-more hidden>加载更多文章</button><p class="admin-repo" data-admin-repo></p></aside>
+    <div class="admin-editor-area">
+     <div class="admin-editor-empty" data-admin-empty><span aria-hidden="true">✎</span><h2>今天，想记录些什么？</h2><p>选择一篇文章继续编辑，或者开始新的记录。</p><button type="button" class="admin-primary" data-admin-empty-new>写一篇新文章</button></div>
+     <section class="admin-editor" data-admin-editor hidden aria-label="文章编辑器">
+      <header class="admin-editor-heading"><div><p class="admin-eyebrow" data-admin-editor-mode>新文章</p><span class="admin-save-state" data-admin-save-state>尚未保存</span></div><div class="admin-editor-actions"><button type="button" data-admin-download>下载正文</button><button type="button" data-admin-withdraw hidden>撤回文章</button><button type="button" data-admin-save>保存草稿</button><button type="button" class="admin-primary" data-admin-publish>发布文章</button></div></header>
+      <p class="admin-feedback" data-admin-feedback role="status" aria-live="polite"></p>
+      <p class="admin-readonly" data-admin-readonly hidden></p>
+      <p class="admin-draft-notice" data-admin-public-notice hidden>草稿不会出现在博客页面。当前 GitHub 仓库公开，保存后的草稿源码和上传图片仍可被查看。</p>
+      <form data-admin-form>
+       <label class="admin-title-label"><span class="sr-only">文章标题</span><input class="admin-title" name="title" placeholder="给这篇记录起个名字" maxlength="200" required/></label>
+       <details class="admin-metadata" open><summary>文章信息 <span>路径、日期、分类与封面</span></summary><div class="admin-meta-grid"><label class="admin-path-field">文章路径<input name="path" placeholder="notes/my-first-post.md" maxlength="180" required/><small>相对于文章目录；保存后路径固定。</small></label><label>发布日期<input name="published" type="date" required/></label><label>分类<input name="category" placeholder="如：开发记录" maxlength="60"/></label><label>标签<input name="tags" placeholder="用逗号分隔，如 Astro, 教程" maxlength="800"/></label><label class="admin-wide">文章简介<textarea name="description" rows="2" placeholder="这篇文章讲什么，适合谁阅读？" maxlength="600"></textarea></label><label class="admin-wide">封面图片<div class="admin-cover-input"><input name="image" placeholder="站内图片路径或 HTTPS 地址" maxlength="2048"/><button type="button" data-admin-cover-upload>上传封面</button></div></label><label class="admin-wide">封面说明<input name="imageAlt" placeholder="描述图片内容，方便读者理解" maxlength="300"/></label><img class="admin-cover-preview" data-admin-cover-preview hidden alt="封面预览" referrerpolicy="no-referrer"/></div></details>
+       <div class="admin-writing-heading"><div class="admin-tabs" role="tablist" aria-label="正文模式"><button type="button" id="admin-edit-tab" role="tab" aria-selected="true" aria-controls="admin-edit-panel" data-admin-tab="edit">Markdown</button><button type="button" id="admin-preview-tab" role="tab" aria-selected="false" aria-controls="admin-preview-panel" data-admin-tab="preview" tabindex="-1">预览</button></div><span data-admin-word-count>0 字符</span></div>
+       <div id="admin-edit-panel" role="tabpanel" aria-labelledby="admin-edit-tab" data-admin-edit-panel><div class="admin-formatting" aria-label="Markdown 格式"><button type="button" data-admin-format="heading" aria-label="插入二级标题">H₂</button><button type="button" data-admin-format="bold" aria-label="加粗文字"><strong>B</strong></button><button type="button" data-admin-format="quote" aria-label="插入引用">❞</button><button type="button" data-admin-format="code" aria-label="插入代码块">&lt;/&gt;</button><button type="button" data-admin-format="link" aria-label="插入链接">链接</button><button type="button" data-admin-body-upload>插入图片</button><span>支持 Markdown；预览不执行脚本或 MDX。</span></div><label class="sr-only" for="admin-body">文章正文</label><textarea id="admin-body" name="body" class="admin-body" spellcheck="false" placeholder="从一段文字开始…"></textarea></div>
+       <div id="admin-preview-panel" role="tabpanel" aria-labelledby="admin-preview-tab" data-admin-preview-panel hidden><p data-admin-preview-status role="status">正在生成预览…</p><iframe title="文章正文预览" sandbox="" referrerpolicy="no-referrer" data-admin-preview-frame></iframe><p class="admin-field-help">用于检查普通 Markdown 排版；教程扩展组件、相对图片与最终主题效果以构建后的文章为准。</p></div>
+       <details class="admin-summary"><summary>AI 摘要 <span>发布前填写并核对</span></summary><p>粘贴由 AI 根据完整正文生成、且已核对的 20–400 字摘要。这里不会自动调用模型。</p><label>摘要文字<textarea name="summary" rows="3" maxlength="400" placeholder="简洁说明文章内容与结论"></textarea></label><label>实际生成来源<input name="summarySource" maxlength="80" placeholder="如：你实际使用的模型或工具"/></label><label class="admin-check"><input type="checkbox" name="summaryReviewed"/>我已核对摘要与当前标题、正文一致</label></details>
+      </form>
+      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-admin-upload hidden/>
+      <footer class="admin-editor-footer"><p>保存会创建 GitHub 提交，网站更新需等待 Vercel 构建。<a data-admin-commit target="_blank" rel="noopener noreferrer" hidden>查看本次提交 ↗</a></p></footer>
+     </section>
+    </div>
+   </section>
+   <dialog class="admin-publish-dialog" data-admin-publish-dialog aria-labelledby="admin-publish-title"><h2 id="admin-publish-title">准备发布这篇文章？</h2><p data-admin-publish-description></p><p>发布会保存到 GitHub，并由 Vercel 构建网站。构建成功后才会更新线上页面。</p><div><button type="button" data-admin-publish-cancel>继续编辑</button><button type="button" class="admin-primary" data-admin-publish-confirm>确认发布</button></div></dialog>
+  </main>
+  <noscript><p class="admin-noscript">写作后台需要启用 JavaScript；也可继续在本地编辑 Markdown。</p></noscript>
+  <script>import { initializeAuthoringAdmin } from '@/scripts/authoring-admin'; initializeAuthoringAdmin();</script>
+ </body>
+</html>
