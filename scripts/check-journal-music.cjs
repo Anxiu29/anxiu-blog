@@ -137,8 +137,10 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 	const documentEvents = new Element();
 	const helperContext = { exports: {}, URL, URLSearchParams, AbortController, DOMException, setTimeout, clearTimeout, fetch: (...args) => ctx.fetch(...args) };
 	vm.runInNewContext(ts.transpileModule(fs.readFileSync(require("node:path").join(__dirname, "../src/scripts/music-sources.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, helperContext);
+	const preferenceContext = {exports:{}};
+	vm.runInNewContext(ts.transpileModule(fs.readFileSync(require("node:path").join(__dirname, "../src/scripts/music-pet-preferences.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, preferenceContext);
 	const ctx = {
-		require: () => helperContext.exports,
+		require: (name) => name === "./music-pet-preferences" ? preferenceContext.exports : helperContext.exports,
 		AbortController,
 		URL,
 		fetch: syncOptions?.fetch || (async () => { throw Error("No unexpected external request"); }),

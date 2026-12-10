@@ -1,3 +1,4 @@
+import { syncVerticalLyrics } from "./music-pet-preferences";
 import {
 	activeLyricIndex,
 	isInlineLrc,
@@ -394,6 +395,7 @@ export function initializeJournalMusic() {
 				? Math.max(0, Math.min(1, (time - offset - start) / (end - start)))
 				: 0;
 		line.style?.setProperty("--lyric-fill", fraction * 100 + "%");
+		syncVerticalLyrics(pet, fraction);
 		const scroll = pet.querySelector<HTMLElement>("[data-pet-scroll]");
 		if (scroll) {
 			scroll.hidden =

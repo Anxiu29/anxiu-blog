@@ -182,3 +182,18 @@ export function initializePetPreferences() {
 		);
 	});
 }
+
+// Keep long sentences in one vertical column and reveal the rest with playback.
+export function syncVerticalLyrics(scope: HTMLElement, progress: number) {
+	const current = scope.querySelector<HTMLElement>(".pet-current-line");
+	const next = scope.querySelector<HTMLElement>(".pet-next-line");
+	if (next) next.scrollTop = 0;
+	if (!current) return;
+	const fraction = Number.isFinite(progress)
+		? Math.max(0, Math.min(1, progress))
+		: 0;
+	current.scrollTop =
+		scope.dataset.lyricLayout === "vertical"
+			? Math.max(0, current.scrollHeight - current.clientHeight) * fraction
+			: 0;
+}

@@ -3,6 +3,7 @@ import {
 	defaultPetPreferences,
 	type PetPreferences,
 	readPetPreferences,
+	syncVerticalLyrics,
 	writePetPreferences,
 } from "./music-pet-preferences";
 
@@ -151,6 +152,10 @@ export function initializePetStudio() {
 		get("[data-preview-current]").textContent = current;
 		get("[data-preview-next]").textContent = next;
 		get("[data-preview-next]").hidden = !next || !prefs.nextLine;
+		syncVerticalLyrics(
+			preview,
+			source === "sample" ? 0.58 : (state?.progress || 0) / 100,
+		);
 		get("[data-preview-song]").textContent = state?.title || "给阅读一点背景声";
 		get("[data-preview-status]").textContent =
 			document.querySelector("[data-pet-status]")?.textContent || "";

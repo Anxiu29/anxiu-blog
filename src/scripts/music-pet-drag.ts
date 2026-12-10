@@ -90,35 +90,16 @@ export function initializeMusicPetDrag() {
 			return;
 		const width = document.documentElement?.clientWidth || window.innerWidth;
 		const height = window.innerHeight;
-		const tools = pet.querySelector<HTMLElement>(".pet-hover-tools");
-		const expanded =
-			!!tools &&
-			(typeof getComputedStyle === "undefined" ||
-				getComputedStyle(tools).visibility === "visible");
-		pet.dataset.controlsExpanded = String(expanded);
-		const sizes = panels()
-			.filter(([, name]) => name !== "tools" || expanded)
-			.map(([panel]) => panel?.getBoundingClientRect());
-		// Hidden transport controls must not create blank space at the edge.
-		// When expanded, reserve their actual width and keep the whole stack safe.
-		const stackWidth = Math.max(
-			body.width,
-			...sizes.map((size) => size?.width || 0),
-		);
-		const panelHeight = Math.max(0, ...sizes.map((size) => size?.height || 0));
 		const offsetX = body.left - container.left;
 		const offsetY = body.top - container.top;
-		const inset = (stackWidth - body.width) / 2;
-		const minX = 12 + inset - offsetX;
+		// Position belongs to the character, independent of any lyric/control size.
+		const minX = 12 - offsetX;
 		const minY = 12 - offsetY;
 		return {
 			minX,
 			minY,
-			maxX: Math.max(minX, width - body.width - inset - 12 - offsetX),
-			maxY: Math.max(
-				minY,
-				height - body.height - panelHeight - 8 - 12 - offsetY,
-			),
+			maxX: Math.max(minX, width - body.width - 12 - offsetX),
+			maxY: Math.max(minY, height - body.height - 12 - offsetY),
 		};
 	}
 	function updatePanels() {
@@ -130,29 +111,89 @@ export function initializeMusicPetDrag() {
 		)
 			return;
 		const width = document.documentElement?.clientWidth || window.innerWidth;
+		const height = window.innerHeight;
+		const clamp = (value: number, size: number, limit: number) =>
+			Math.max(12, Math.min(Math.max(12, limit - size - 12), value));
+		pet.style.setProperty(
+			"--pet-lyric-available-height",
+			`${Math.max(1, height - 24)}px`,
+		);
+		pet.style.setProperty(
+			"--pet-lyric-available-width",
+			`${Math.max(1, width - 24)}px`,
+		);
+		const tools = pet.querySelector<HTMLElement>(".pet-hover-tools");
+		pet.dataset.controlsExpanded = String(
+			!!tools &&
+				(typeof getComputedStyle === "undefined" ||
+					getComputedStyle(tools).visibility === "visible"),
+		);
 		for (const [panel, name] of panels()) {
 			if (!panel) continue;
-			const size = panel.getBoundingClientRect();
-			pet.dataset[name + "Side"] = "below";
-			pet.style.setProperty(
-				"--pet-" + name + "-left",
-				body.left + (body.width - size.width) / 2 - container.left + "px",
+			let size = panel.getBoundingClientRect();
+			let side = "below";
+			let left = clamp(
+				body.left + (body.width - size.width) / 2,
+				size.width,
+				width,
 			);
+			let top = body.bottom + 8;
+			if (name === "lyrics" && pet.dataset.petVisible === "false") {
+				// With no character, the shared anchor is the lyric center itself.
+				side = "center";
+				top = clamp(body.top - size.height / 2, size.height, height);
+			} else if (top + size.height > height - 12) {
+				if (body.top - size.height - 8 >= 12) {
+					side = "above";
+					top = body.top - size.height - 8;
+				} else if (
+					name === "lyrics" &&
+					Math.max(body.left - 20, width - body.right - 20) >= size.width
+				) {
+					side = body.left > width - body.right ? "left" : "right";
+					left = side === "left" ? body.left - size.width - 8 : body.right + 8;
+					top = clamp(
+						body.top + (body.height - size.height) / 2,
+						size.height,
+						height,
+					);
+				} else {
+					// Narrow/short viewports: fit the lyric into the larger vertical gap.
+					const below = height - body.bottom - 20;
+					const above = body.top - 20;
+					side = above > below ? "above" : "below";
+					if (name === "lyrics") {
+						pet.style.setProperty(
+							"--pet-lyric-available-height",
+							`${Math.max(1, side === "above" ? above : below)}px`,
+						);
+						size = panel.getBoundingClientRect();
+					}
+					top = side === "above" ? body.top - size.height - 8 : body.bottom + 8;
+				}
+			}
+			pet.dataset[`${name}Side`] = side;
+			pet.style.setProperty(`--pet-${name}-left`, `${left - container.left}px`);
 			pet.style.setProperty(
-				"--pet-" + name + "-top",
-				body.top + body.height + 8 - container.top + "px",
+				`--pet-${name}-top`,
+				`${clamp(top, size.height, height) - container.top}px`,
 			);
+			if (name === "tools") {
+				pet.style.setProperty(
+					"--pet-tools-bridge-top",
+					`${(side === "above" ? body.top - 16 : body.bottom) - container.top}px`,
+				);
+			}
 		}
-		pet.style.setProperty(
-			"--pet-tools-bridge-top",
-			body.top - container.top + body.height + "px",
+		// On a small cat the 44px touch button must sit beside the drag handle.
+		const menuLeft = clamp(
+			body.right + 52 <= width - 12 ? body.right + 8 : body.left - 52,
+			44,
+			width,
 		);
-		const menuLeft = Math.max(
-			12,
-			Math.min(Math.max(12, width - 44 - 12), body.left + body.width - 14),
-		);
-		pet.style.setProperty("--pet-menu-left", menuLeft - container.left + "px");
+		pet.style.setProperty("--pet-menu-left", `${menuLeft - container.left}px`);
 	}
+
 	function render(next: PetPosition) {
 		pet.style.setProperty("left", next.x + "px");
 		pet.style.setProperty("top", next.y + "px");
@@ -467,6 +508,8 @@ export function initializeMusicPetDrag() {
 			if (event.button !== 0 || event.isPrimary === false || gesture) return;
 			startTouchHold(event, dragHandle);
 			if (pet.dataset.petLocked === "true") return;
+			// Prevent native image/link dragging from cancelling pointer capture near the header.
+			event.preventDefault();
 			const rect = pet.getBoundingClientRect();
 			gesture = {
 				id: event.pointerId,
@@ -499,8 +542,8 @@ export function initializeMusicPetDrag() {
 					clearTouchHold();
 			}
 			if (!gesture || event.pointerId !== gesture.id) return;
-			const dx = event.clientX - gesture.pointerX,
-				dy = event.clientY - gesture.pointerY;
+			const dx = event.clientX - gesture.pointerX;
+			const dy = event.clientY - gesture.pointerY;
 			if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
 			gesture.moved = true;
 			setControls(false);
@@ -544,8 +587,8 @@ export function initializeMusicPetDrag() {
 			const delta = direction[event.key];
 			if (!delta) return;
 			event.preventDefault();
-			const step = event.shiftKey ? 1 : 10,
-				rect = pet.getBoundingClientRect();
+			const step = event.shiftKey ? 1 : 10;
+			const rect = pet.getBoundingClientRect();
 			place({ x: rect.left + delta.x * step, y: rect.top + delta.y * step });
 			save();
 		});

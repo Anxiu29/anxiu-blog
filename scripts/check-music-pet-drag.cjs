@@ -62,27 +62,27 @@ function setup({ saved, legacy, preferences, blocked = false } = {}) {
 }
 {
  const s=setup();
- s.handle.emit('pointerdown'); s.handle.emit('pointermove',{clientX:5000,clientY:5000}); s.handle.emit('pointerup');
+ assert.equal(s.handle.emit('pointerdown').prevented,true,'pointer dragging suppresses native link/image dragging at the screen edge'); s.handle.emit('pointermove',{clientX:5000,clientY:5000}); s.handle.emit('pointerup');
  const cat=s.handle.getBoundingClientRect();
- assert.equal(cat.bottom,712,'the whole stack reserves room for controls below the cat');
- assert.equal(cat.right,1214,'the cat moves inward with the wider centered lyric panel');
- assert.equal(s.pet.dataset.toolsSide,'below','controls stay below at the bottom edge');
- assert.equal(s.pet.dataset.lyricsSide,'below','lyrics stay below at the bottom edge');
+ assert.equal(cat.bottom,838,'lyrics must not reserve movement space below the cat');
+ assert.equal(cat.right,1268,'the cat reaches the right edge independently of lyric width');
+ assert.equal(s.pet.dataset.toolsSide,'above','controls adapt above the cat at the bottom edge');
+ assert.equal(s.pet.dataset.lyricsSide,'above','lyrics adapt above the cat at the bottom edge');
  assert.ok(parseFloat(s.pet.values.top)+parseFloat(s.pet.values['--pet-tools-top'])>=12);
  assert.ok(parseFloat(s.pet.values.left)+parseFloat(s.pet.values['--pet-tools-left'])+200<=1268);
  s.handle.emit('pointerdown'); s.handle.emit('pointermove',{clientX:-5000,clientY:-5000}); s.handle.emit('pointerup');
- assert.equal(s.handle.getBoundingClientRect().left,66); assert.equal(s.handle.getBoundingClientRect().top,12);
+ assert.equal(s.handle.getBoundingClientRect().left,12); assert.equal(s.handle.getBoundingClientRect().top,12);
  assert.equal(s.pet.dataset.toolsSide,'below'); assert.equal(s.pet.dataset.lyricsSide,'below');
  assert.ok(parseFloat(s.pet.values.left)+parseFloat(s.pet.values['--pet-tools-left'])>=12);
- console.log('PASS stack boundaries: character, controls and lyrics stay centered together within all viewport edges.');
+ console.log('PASS independent boundaries: character reaches edges while controls and lyrics fit inward.');
 }
 {
  const s = setup({ legacy: { x: 890, y: 344 } });
- assert.equal(s.pet.values.left, '1074px', 'legacy pixels reset to the safe bottom-right stack');
+ assert.equal(s.pet.values.left, '1128px', 'legacy pixels reset to the safe bottom-right stack');
  s.handle.emit('pointerdown');
  s.handle.emit('pointermove', { clientX: 950, clientY: 350 });
- assert.equal(s.pet.values.left, '924px');
- assert.equal(s.pet.values.top, '474px');
+ assert.equal(s.pet.values.left, '978px');
+ assert.equal(s.pet.values.top, '600px');
  s.handle.emit('pointerup');
  assert.equal(s.pet.dataset.dragging, 'false');
  const position = s.stored('anxiu-music-pet-position-v2');
@@ -93,23 +93,23 @@ function setup({ saved, legacy, preferences, blocked = false } = {}) {
 }
 {
  const s = setup({ saved: { x: 1, y: 1 } });
- assert.equal(s.pet.values.left, '1074px'); assert.equal(s.pet.values.top, '574px');
+ assert.equal(s.pet.values.left, '1128px'); assert.equal(s.pet.values.top, '700px');
  s.win.innerWidth = 1920; s.win.innerHeight = 1080; s.win.emit('resize');
- assert.equal(s.pet.values.left, '1714px', 'right anchored pet follows the expanded viewport');
- assert.equal(s.pet.values.top, '804px', 'bottom anchored pet follows the expanded viewport');
+ assert.equal(s.pet.values.left, '1768px', 'right anchored pet follows the expanded viewport');
+ assert.equal(s.pet.values.top, '930px', 'bottom anchored pet follows the expanded viewport');
  s.win.innerWidth = 700; s.win.innerHeight = 500; s.win.emit('resize');
- assert.equal(s.pet.values.left, '494px'); assert.equal(s.pet.values.top, '224px');
+ assert.equal(s.pet.values.left, '548px'); assert.equal(s.pet.values.top, '350px');
  s.win.innerWidth = 1920; s.win.innerHeight = 1080; s.win.emit('resize');
- assert.equal(s.pet.values.left, '1714px', 'small then large must not permanently clamp stored placement');
- s.handle.emit('keydown', { key: 'ArrowLeft' }); assert.equal(s.pet.values.left, '1704px');
- s.handle.emit('keydown', { key: 'Home' }); assert.equal(s.pet.values.left, '1714px');
+ assert.equal(s.pet.values.left, '1768px', 'small then large must not permanently clamp stored placement');
+ s.handle.emit('keydown', { key: 'ArrowLeft' }); assert.equal(s.pet.values.left, '1758px');
+ s.handle.emit('keydown', { key: 'Home' }); assert.equal(s.pet.values.left, '1768px');
  assert.equal(s.stored('anxiu-music-pet-position-v2'), null);
  console.log('PASS resize: bottom-right stays bottom-right through grow, shrink and grow; keyboard/reset work.');
 }
 {
  const s = setup({ saved: { x: .5, y: .5 } });
  s.win.innerWidth = 1920; s.win.innerHeight = 1080; s.win.emit('resize');
- assert.equal(s.pet.values.left, '886px'); assert.equal(s.pet.values.top, '408px', 'intentional central positions retain their relative placement');
+ assert.equal(s.pet.values.left, '886px'); assert.equal(s.pet.values.top, '471px', 'intentional central positions retain their relative placement');
  s.petInput.value = '160'; s.petInput.emit('input'); s.observe();
  assert.equal(s.pet.values['--pet-scale'], '1.2');
  assert.equal(s.petOutput.textContent, '120%');
@@ -125,30 +125,30 @@ function setup({ saved, legacy, preferences, blocked = false } = {}) {
  assert.deepEqual(s.stored('anxiu-music-pet-display-v1'), { petScale: 100, lyricScale: 140 });
  s.settings.emit('click'); assert.equal(s.dialog.open, true);
  s.close.emit('click'); assert.equal(s.dialog.open, false);
- s.resetPosition.emit('click'); assert.equal(s.pet.values.left, '1714px');
+ s.resetPosition.emit('click'); assert.equal(s.pet.values.left, '1768px');
  console.log('PASS display: independent live sizes, persistence, bounds after reflow, dialog and reset.');
 }
 {
  for (const value of ['bad JSON', { x: 'bad', y: .5 }, { x: null, y: .5 }, { x: -1, y: 2 }]) {
-  assert.equal(setup({ saved: value }).pet.values.left, '1074px');
+  assert.equal(setup({ saved: value }).pet.values.left, '1128px');
  }
  const s = setup({ preferences: { petScale: 999, lyricScale: -1 } });
  assert.equal(s.petInput.value, '120'); assert.equal(s.lyricInput.value, '100');
  const blocked = setup({ blocked: true });
  blocked.handle.emit('pointerdown'); blocked.handle.emit('pointermove', { clientX: 800 }); blocked.handle.emit('pointerup');
- assert.equal(blocked.pet.values.left, '774px');
+ assert.equal(blocked.pet.values.left, '828px');
  blocked.petInput.value = '120'; blocked.petInput.emit('input');
  assert.equal(blocked.pet.values['--pet-scale'], '1.2');
  console.log('PASS resilience: corrupt settings, finite bounds and blocked storage never prevent interaction.');
 }
 {
  const s = setup(); s.handle.emit('pointerdown'); s.handle.emit('pointermove', { clientX: 1102, clientY: 451 }); s.handle.emit('pointerup');
- assert.equal(s.pet.values.left, '1074px', 'ordinary clicks do not move the pet');
- s.handle.emit('pointerdown', { button: 2 }); s.handle.emit('pointermove', { clientX: 700 }); assert.equal(s.pet.values.left, '1074px');
- s.handle.emit('pointerdown'); s.handle.emit('pointermove', { pointerId: 2, clientX: 600 }); assert.equal(s.pet.values.left, '1074px');
+ assert.equal(s.pet.values.left, '1128px', 'ordinary clicks do not move the pet');
+ s.handle.emit('pointerdown', { button: 2 }); s.handle.emit('pointermove', { clientX: 700 }); assert.equal(s.pet.values.left, '1128px');
+ s.handle.emit('pointerdown'); s.handle.emit('pointermove', { pointerId: 2, clientX: 600 }); assert.equal(s.pet.values.left, '1128px');
  s.handle.emit('pointermove', { clientX: -2000, clientY: 4000 });
- assert.equal(s.pet.values.left, '58px'); assert.equal(s.pet.values.top, '574px');
- s.handle.emit('pointercancel'); assert.equal(s.pet.values.left, '1074px'); assert.equal(s.pet.values.top, '574px');
+ assert.equal(s.pet.values.left, '4px'); assert.equal(s.pet.values.top, '700px');
+ s.handle.emit('pointercancel'); assert.equal(s.pet.values.left, '1128px'); assert.equal(s.pet.values.top, '700px');
  assert.equal(s.stored('anxiu-music-pet-position-v2'), null);
  s.menu.emit('click'); assert.equal(s.pet.dataset.controlsOpen, 'true');
  s.lyrics.emit('click'); assert.equal(s.pet.dataset.controlsOpen, 'false');
@@ -162,7 +162,7 @@ function setup({ saved, legacy, preferences, blocked = false } = {}) {
  s.settings.emit("click");
  s.win.innerWidth=1265; // Scrollbar returns on closing a modal; no window resize event.
  s.close.emit("click");
- assert.equal(s.handle.getBoundingClientRect().right,1199,"closing settings reprojects against the restored usable viewport");
+ assert.equal(s.handle.getBoundingClientRect().right,1253,"closing settings reprojects against the restored usable viewport");
  console.log("PASS modal boundary: closing settings restores the safe right edge after scrollbar changes.");
 }
 
@@ -174,12 +174,49 @@ function setup({ saved, legacy, preferences, blocked = false } = {}) {
   for(const [name,width,height] of [['tools',200,118],['lyrics',240,50]]) {
    const left=outer.left+parseFloat(state.pet.values['--pet-'+name+'-left']);
    const top=outer.top+parseFloat(state.pet.values['--pet-'+name+'-top']);
-   assert.equal(left+width/2,body.left+body.width/2,'all panels use the character center');
-   assert.equal(top,body.bottom+8,'all panels stay below the character');
+   assert.ok(Math.abs(left+width/2-(body.left+body.width/2))<=width/2,'panels stay close to the character');
+   assert.equal(top,y===0?body.bottom+8:body.top-height-8,'panels choose below or above to fit');
    assert.ok(left>=12&&left+width<=state.win.innerWidth-12&&top+height<=state.win.innerHeight-12,'complete stack fits');
   }
  }
  const before={...s.pet.values};s.menu.emit('click');
  assert.equal(s.pet.values.left,before.left);assert.equal(s.pet.values.top,before.top,'opening controls cannot move the cat');
- console.log('PASS centered stack: both panels below character, safe at every corner, no menu-open jump.');
+ console.log('PASS adaptive panels: safe at all corners, no menu-open jump or lyric-size displacement.');
+}
+
+{
+ const s=setup({saved:{x:1,y:1}}), before={left:s.pet.values.left,top:s.pet.values.top};
+ s.lyricSpace.getBoundingClientRect=()=>({width:600,height:400});s.observe();
+ assert.equal(s.pet.values.left,before.left,'enlarging lyrics never pushes the anchor away from the edge');
+ assert.equal(s.pet.values.top,before.top,'enlarging lyrics never raises the cat');
+ assert.equal(s.pet.dataset.lyricsSide,'above');
+ s.handle.emit('pointerdown');s.handle.emit('pointermove',{clientX:-5000,clientY:-5000});s.handle.emit('pointerup');
+ assert.equal(s.handle.getBoundingClientRect().left,12);assert.equal(s.handle.getBoundingClientRect().top,12);
+ assert.equal(s.pet.dataset.lyricsSide,'below');
+ console.log('PASS oversized lyrics: dragging and resting anchor depend only on the character.');
+}
+
+{
+ for(const x of [0,.5,1]) {
+  const s=setup({saved:{x,y:1}}),body=s.handle.getBoundingClientRect(),outer=s.pet.getBoundingClientRect();
+  const menuLeft=outer.left+parseFloat(s.pet.values['--pet-menu-left']);
+  assert.ok(menuLeft+44<=body.left||menuLeft>=body.right,'mobile menu leaves the cat itself available for dragging');
+  assert.ok(menuLeft>=12&&menuLeft+44<=s.win.innerWidth-12);
+ }
+ console.log('PASS mobile menu: stays within the viewport and never covers the drag handle.');
+}
+
+{
+ const s=setup({saved:{x:1,y:1}});
+ s.pet.dataset.petVisible='false';
+ s.handle.getBoundingClientRect=()=>{const r=s.pet.getBoundingClientRect();return {left:r.left,top:r.top,right:r.left,bottom:r.top,width:0,height:0};};
+ s.observe();
+ const origin=s.pet.getBoundingClientRect();
+ const lyricLeft=origin.left+parseFloat(s.pet.values['--pet-lyrics-left']),lyricTop=origin.top+parseFloat(s.pet.values['--pet-lyrics-top']);
+ s.handle.emit('pointerdown',{clientX:lyricLeft+120,clientY:lyricTop+25});
+ s.handle.emit('pointermove',{clientX:0,clientY:0});s.handle.emit('pointerup');
+ const after=s.pet.getBoundingClientRect();
+ assert.equal(after.left+parseFloat(s.pet.values['--pet-lyrics-left']),12,'hidden-pet lyrics can reach the left edge from their visible center');
+ assert.equal(after.top+parseFloat(s.pet.values['--pet-lyrics-top']),12,'hidden-pet lyrics can reach the top edge without flipping around an invisible cat');
+ console.log('PASS hidden-pet anchor: lyrics stay directly draggable without a character-sized offset.');
 }

@@ -17,3 +17,14 @@ const legacy=read({getItem(key){return key==='anxiu-music-pet-display-v1'?' {"pe
 assert.equal(legacy.petScale,70);assert.equal(legacy.lyricScale,180);
 assert.equal(normalize({layout:'scroll',highlight:false,locked:true}).highlight,false);
 console.log('PASS pet preferences: ranges, enums, invalid types, blocked storage and existing size preferences.');
+
+{
+ const current={scrollHeight:1000,clientHeight:200,scrollTop:0},next={scrollTop:100};
+ const scope={dataset:{lyricLayout:'vertical'},querySelector:s=>s==='.pet-current-line'?current:next};
+ context.exports.syncVerticalLyrics(scope,.5);
+ assert.equal(current.scrollTop,400,'long vertical sentence follows playback within one column');
+ assert.equal(next.scrollTop,0,'next sentence starts at its first character');
+ context.exports.syncVerticalLyrics(scope,2);assert.equal(current.scrollTop,800);
+ scope.dataset.lyricLayout='horizontal';context.exports.syncVerticalLyrics(scope,.5);assert.equal(current.scrollTop,0);
+ console.log('PASS vertical lyric reading: clamped progress, next-line reset and layout switching.');
+}
