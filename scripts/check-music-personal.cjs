@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=process.cwd(),ts=require(path.join(root,'node_modules/typescript'));
+const cache=new Map();function load(name){if(cache.has(name))return cache.get(name);const ctx={exports:{},URL,URLSearchParams,AbortController,DOMException,setTimeout,clearTimeout,fetch,require:id=>load(id.replace('./',''))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'src/scripts',name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);cache.set(name,ctx.exports);return ctx.exports;}
+const lib=load('music-personal-store'),source=load('music-sources');
+const track=n=>({title:'Track '+n,artist:'Artist',url:'https://audio.example/'+n+'.mp3'});
+assert.equal(lib.parseSongInput('https://music.163.com/#/song?id=123','netease'),'123');
+assert.equal(lib.parseSongInput('https://y.music.163.com/m/song?id=123','netease'),'123');
+assert.equal(lib.parseSongInput('123','netease'),'123');
+assert.equal(lib.parseSongInput('https://y.qq.com/n/ryqq/songDetail/001qufFq2sJpND','tencent'),'001qufFq2sJpND');
+for(const input of ['javascript:alert(1)','https://evil.test/song?id=123','https://music.163.com/playlist?id=123','https://x@music.163.com/song?id=123','0'])assert.throws(()=>lib.parseSongInput(input,'netease'));
+assert.equal(lib.createAudioTrack('https://audio.example/test.mp3',' Song ',' Artist ').title,'Song');
+assert.throws(()=>lib.createAudioTrack('http://audio.example/a.mp3','Song','Artist'));
+assert.throws(()=>lib.createAudioTrack('https://audio.example/a.mp3','','Artist'));
+const aliases=[{title:'A',artist:'A',url:'https://api.i-meto.com/meting/api?server=netease&type=url&id=123&auth=a'},{title:'B',artist:'B',url:'https://api.injahow.cn/meting/?server=netease&type=url&id=123&auth=b'}];
+assert.equal(lib.normalizePersonalTracks(aliases).length,1,'canonical IDs deduplicate providers and changing tokens');
+assert.equal(lib.normalizePersonalTracks([{...track(1),url:'data:text/html,bad'},track(2),track(2)]).length,1);
+const original=[track(1),track(2),track(3)];const moved=lib.movePersonalTrack(original,0,2);assert.equal(moved[2].title,'Track 1');assert.equal(original[0].title,'Track 1');assert.equal(lib.movePersonalTrack(original,-1,2)[0].title,'Track 1');
+const added=lib.addPersonalTracks(original,[track(3),track(4)]);assert.equal(added.added,1);assert.equal(added.duplicates,1);assert.equal(added.tracks.length,4);
+const capped=lib.addPersonalTracks(Array.from({length:300},(_,i)=>track(i)),[track(999)]);assert.equal(capped.tracks.length,300);assert.equal(capped.limited,1);
+let raw=null;const storage={getItem(){return raw},setItem(_key,value){raw=value}};
+assert.equal(lib.readPersonalPlaylist(storage).tracks.length,0);assert.ok(lib.writePersonalPlaylist(moved,storage));assert.equal(lib.readPersonalPlaylist(storage).tracks[2].title,'Track 1');raw='invalid';assert.equal(lib.readPersonalPlaylist(storage).tracks.length,0);raw=JSON.stringify({version:999,tracks:original});assert.equal(lib.readPersonalPlaylist(storage).tracks.length,0);
+assert.equal(lib.readPersonalPlaylist({getItem(){throw Error('blocked')}}).available,false);assert.equal(lib.writePersonalPlaylist(original,{setItem(){throw Error('quota')}}),false);
+(async()=>{const fetcher=async(url,opts)=>{const u=new URL(url);assert.equal(u.searchParams.get('type'),'song');assert.equal(u.searchParams.get('id'),'123');assert.equal(opts.credentials,'omit');return {ok:true,text:async()=>JSON.stringify([track(5)])}};const song=await source.loadMetingSong({server:'netease',id:'123'},new AbortController().signal,fetcher);assert.equal(song.title,'Track 5');const abort=new AbortController();abort.abort();await assert.rejects(()=>source.loadMetingSong({server:'netease',id:'123'},abort.signal,fetcher),e=>e.name==='AbortError');console.log('PASS personal playlist: song inputs, safe audio, canonical deduplication, reorder purity, limits, corrupt/blocked storage and song lookup/cancellation.');})().catch(e=>{console.error(e);process.exitCode=1});

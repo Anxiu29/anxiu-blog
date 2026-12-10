@@ -1,0 +1,42 @@
+.music-personal { padding:18px 0 4px; }
+.personal-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.personal-heading h3 { margin:0; font-size:16px; line-height:1.6; }
+.personal-heading h3 span { margin-left:7px; color:var(--muted); font-size:12px; font-weight:400; }
+.personal-heading p,.personal-status,.personal-empty { margin:7px 0 0; color:var(--muted); font-size:12px; line-height:1.8; }
+.journal-music .personal-heading>button,.personal-form-actions button { min-height:38px; padding:7px 11px; border:1px solid var(--line); border-radius:8px; color:var(--accent); background:var(--soft); font-size:12px; white-space:nowrap; }
+.personal-add { margin:16px 0 10px; padding:12px 14px; border:1px solid var(--line); border-radius:11px; background:var(--soft); }
+.personal-add summary { color:var(--accent); cursor:pointer; font-size:13px; }
+.personal-add form { margin-top:14px; }
+.personal-inputs { display:grid; grid-template-columns:minmax(100px,.7fr) minmax(0,1.5fr); gap:12px; margin-bottom:12px; }
+.personal-inputs label { display:grid; gap:7px; color:var(--muted); font-size:12px; min-width:0; }
+.journal-music .personal-inputs :is(input,select) { width:100%; min-width:0; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; }
+.personal-inputs [aria-invalid=true] { border-color:#bb594c; }
+.personal-form-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.personal-form-actions span { color:var(--muted); font-size:11px; }
+.personal-status { min-height:22px; margin:9px 0; color:var(--accent); }
+.personal-status[data-error=true] { color:#ad5944; }
+.personal-empty { padding:24px 12px; border:1px dashed var(--line); border-radius:10px; text-align:center; }
+.personal-track-list { list-style:none; padding:0; margin:0; max-height:360px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.personal-track-row { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:4px; min-height:64px; border-bottom:1px solid var(--line); border-radius:8px; }
+.journal-music .personal-track-row button { border:0; background:none; color:var(--muted); font:inherit; cursor:pointer; border-radius:7px; }
+.journal-music .personal-track-row button:disabled { opacity:.3; cursor:default; }
+.journal-music .personal-track-row button:is(:hover,:focus-visible):not(:disabled) { background:var(--soft); color:var(--accent); }
+.journal-music .personal-grip { min-height:44px; padding:6px; font-size:21px; cursor:grab; touch-action:none; user-select:none; }
+.personal-track-list[data-dragging=true] .personal-grip { cursor:grabbing; }
+.personal-track-row.is-drop-target { outline:2px solid var(--accent); outline-offset:-2px; background:var(--soft); }
+.journal-music .personal-play { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:9px; min-width:0; padding:11px 6px; text-align:left; min-height:62px; }
+.personal-number { color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.personal-play strong,.personal-play small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.personal-play strong { font-size:14px; line-height:1.5; font-weight:550; color:var(--ink); }
+.personal-play small { color:var(--muted); font-size:11px; margin-top:3px; }
+.personal-play[aria-pressed=true] strong { color:var(--accent); }
+.personal-playing { display:block; color:var(--accent); font-size:10px; font-style:normal; margin-top:3px; }
+.personal-row-actions { display:flex; align-items:center; gap:1px; }
+.journal-music .personal-row-actions button { width:29px; height:38px; padding:5px; font-size:17px; }
+.journal-music .music-track-list li { display:flex; align-items:center; gap:4px; }
+.journal-music .music-track-list [data-music-track] { flex:1; min-width:0; width:auto; }
+.journal-music .music-track-list .music-track-add { display:grid; place-items:center; grid-template-columns:1fr; flex:0 0 34px; width:34px; min-height:40px; padding:6px; font-size:22px; color:var(--accent); }
+.journal-music[data-mode=popover] .personal-heading { display:block; }
+.journal-music[data-mode=popover] .personal-heading>button { margin-top:10px; }
+.journal-music[data-mode=popover] .personal-inputs { grid-template-columns:1fr; }
+@media(max-width:600px) { .personal-heading { display:block; } .personal-heading>button { margin-top:10px; } .personal-inputs { grid-template-columns:1fr; } .journal-music .personal-row-actions button { width:27px; min-height:44px; } .personal-track-row { grid-template-columns:25px minmax(0,1fr) auto; gap:1px; } .journal-music .personal-play { grid-template-columns:18px minmax(0,1fr); gap:5px; } .personal-play strong { font-size:13px; } }

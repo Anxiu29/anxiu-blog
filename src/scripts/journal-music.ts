@@ -6,6 +6,7 @@ import {
 	loadVerifiedPlaylist,
 	type MusicServer,
 	musicAudioSources,
+	normalizeMetingTracks,
 	officialMusicPage,
 	parseLrc,
 	parsePlaylistInput,
@@ -61,8 +62,8 @@ export function initializeJournalMusic() {
 	let defaultRevision = "";
 	let lastDefaultAttempt = 0;
 	let defaultSourceNote = "默认歌单 · 尚未核验";
-	let sourceKind: "curated" | "online" = "curated";
-	let sourceView: "curated" | "online" = "curated";
+	let sourceKind: "curated" | "online" | "personal" = "curated";
+	let sourceView: "curated" | "online" | "personal" = "curated";
 	let sourceRequest: AbortController | undefined;
 	let lyricRequest: AbortController | undefined;
 	let lyrics: LyricLine[] = [];
@@ -170,9 +171,10 @@ export function initializeJournalMusic() {
 	let floatingLyrics =
 		saved.bottomLyricsOptIn === true && saved.bottomLyricsVisible === true;
 	// Migrate the old automatically saved off state once; subsequent choices persist.
-	let petLyricsVisible = saved.petLyricsDefaultVersion === 1
-		? saved.petLyricsVisible !== false
-		: true;
+	let petLyricsVisible =
+		saved.petLyricsDefaultVersion === 1
+			? saved.petLyricsVisible !== false
+			: true;
 	let slowTimer: ReturnType<typeof setTimeout> | undefined;
 	audio.volume =
 		typeof saved.volume === "number" && Number.isFinite(saved.volume)
@@ -445,6 +447,17 @@ export function initializeJournalMusic() {
 						progress: fraction * 100,
 						status: status.textContent || "",
 						lyricsVisible: petLyricsVisible,
+					},
+				}),
+			);
+		if (typeof CustomEvent !== "undefined")
+			window.dispatchEvent(
+				new CustomEvent("music-library:state", {
+					detail: {
+						tracks: [...tracks],
+						index,
+						source: sourceKind,
+						playing: intent && !audio.paused,
 					},
 				}),
 			);
@@ -758,6 +771,18 @@ export function initializeJournalMusic() {
 		}
 	}
 	function renderSourceView() {
+		const personalFeedback = panel.querySelector<HTMLElement>(
+			"[data-personal-feedback]",
+		);
+		if (personalFeedback)
+			personalFeedback.hidden =
+				sourceView === "personal" || !personalFeedback.textContent;
+		find("[data-personal-library]").hidden = sourceView !== "personal";
+		find("[data-music-default-queue]").hidden = sourceView === "personal";
+		find("[data-music-personal]").setAttribute(
+			"aria-pressed",
+			String(sourceView === "personal"),
+		);
 		onlineForm.hidden = sourceView !== "online";
 		find("[data-music-curated]").setAttribute(
 			"aria-pressed",
@@ -782,7 +807,9 @@ export function initializeJournalMusic() {
 		find("[data-music-source-note]").textContent =
 			sourceKind === "curated"
 				? defaultSourceNote
-				: "在线歌单 · 第三方接口 · 手动播放";
+				: sourceKind === "personal"
+					? "个人歌单 · 仅当前浏览器保存"
+					: "在线歌单 · 第三方接口 · 手动播放";
 	}
 
 	function filterQueue() {
@@ -1111,6 +1138,16 @@ export function initializeJournalMusic() {
 			action.setAttribute("aria-hidden", "true");
 			button.append(number, text, action);
 			item.append(button);
+			if (sourceKind !== "personal") {
+				const add = document.createElement("button");
+				add.type = "button";
+				add.className = "music-track-add";
+				add.dataset.personalAdd = String(i);
+				add.textContent = "＋";
+				add.setAttribute("aria-label", `将 ${track.title} 加入我的歌单`);
+				add.title = "加入我的歌单";
+				item.append(add);
+			}
 			playlist.append(item);
 			trackRows.push({ track, row: item, button, badge });
 		});
@@ -1130,10 +1167,11 @@ export function initializeJournalMusic() {
 	}
 	function switchPlaylist(
 		nextTracks: Track[],
-		kind: "curated" | "online",
+		kind: "curated" | "online" | "personal",
 		title: string,
 		href: string,
 	) {
+		if (!nextTracks.length) return;
 		pause();
 		tracks = nextTracks;
 		sourceKind = kind;
@@ -1280,6 +1318,88 @@ export function initializeJournalMusic() {
 		document.addEventListener("visibilitychange", refreshDefaultIfDue);
 		setInterval(refreshDefaultIfDue, 60000);
 	}
+
+	window.addEventListener("music-library:request-state", renderPet);
+	find("[data-music-personal]").addEventListener("click", () => {
+		cancelSource();
+		sourceView = "personal";
+		renderSourceView();
+	});
+	function personalSource() {
+		sourceKind = "personal";
+		sourceView = "personal";
+		sourceLink.textContent = "我的歌单";
+		sourceLink.href = "/music/#music-personal";
+	}
+	function redrawPersonalQueue() {
+		renderPlaylist();
+		renderTrack();
+		renderProgress();
+		renderPlayback();
+		renderSourceView();
+		save();
+	}
+	window.addEventListener("music-library:update", (event) => {
+		if (sourceKind !== "personal") return;
+		const next = normalizeMetingTracks(
+			(event as CustomEvent<{ tracks: Track[] }>).detail?.tracks,
+		);
+		if (!next.length) {
+			switchPlaylist(
+				curatedTracks,
+				"curated",
+				curatedSource.title,
+				curatedSource.href,
+			);
+			sourceView = "personal";
+			renderSourceView();
+			return;
+		}
+		const current = tracks[index],
+			found = next.findIndex(
+				(t) => songIdentity(t.url) === songIdentity(current.url),
+			);
+		if (found >= 0) {
+			next[found] = current;
+			tracks = next;
+			index = found;
+			redrawPersonalQueue();
+		} else {
+			pause();
+			tracks = next;
+			index = Math.min(index, tracks.length - 1);
+			resumeTime = 0;
+			audio.removeAttribute("src");
+			audio.load();
+			resetAssets();
+			redrawPersonalQueue();
+			message("已移除当前歌曲，选一首继续听。");
+		}
+	});
+	window.addEventListener("music-library:play", (event) => {
+		const detail = (event as CustomEvent<{ tracks: Track[]; index: number }>)
+			.detail;
+		const next = normalizeMetingTracks(detail?.tracks),
+			at = detail?.index;
+		if (!Number.isInteger(at) || at < 0 || at >= next.length) return;
+		const current = tracks[index],
+			same = songIdentity(current.url) === songIdentity(next[at].url);
+		if (sourceKind === "personal" && same) {
+			togglePlayback();
+			return;
+		}
+		if (same) {
+			next[at] = current;
+			tracks = next;
+			index = at;
+			personalSource();
+			redrawPersonalQueue();
+			if (!intent) void play();
+		} else {
+			switchPlaylist(next, "personal", "我的歌单", "/music/#music-personal");
+			selectTrack(at);
+		}
+	});
 	find("[data-music-online]").addEventListener("click", () => {
 		sourceView = "online";
 		renderSourceView();
@@ -1517,6 +1637,17 @@ export function initializeJournalMusic() {
 		selectTrack(nextIndex()),
 	);
 	playlist.addEventListener("click", (event) => {
+		const add = (event.target as HTMLElement).closest<HTMLElement>(
+			"[data-personal-add]",
+		);
+		if (add) {
+			const track = tracks[Number(add.dataset.personalAdd)];
+			if (track && typeof CustomEvent !== "undefined")
+				window.dispatchEvent(
+					new CustomEvent("music-library:add", { detail: { tracks: [track] } }),
+				);
+			return;
+		}
 		const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
 			"[data-music-track]",
 		);

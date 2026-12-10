@@ -1,0 +1,15 @@
+---
+---
+<section id="music-personal" class="music-personal" data-personal-library hidden aria-labelledby="music-personal-heading">
+ <header class="personal-heading"><div><h3 id="music-personal-heading">我的歌单 <span data-personal-count>0 首</span></h3><p>仅在当前浏览器保存。拖动调整顺序，点击歌曲播放。</p></div><button type="button" data-personal-import>加入当前歌单</button></header>
+ <details class="personal-add" data-personal-add-details><summary>＋ 添加歌曲</summary>
+  <form data-personal-form>
+   <div class="personal-inputs"><label>歌曲来源<select data-personal-song-source><option value="netease">网易云单曲</option><option value="tencent">QQ 音乐单曲</option><option value="audio">音频链接</option></select></label><label>单曲链接或 ID<input data-personal-song-url type="text" maxlength="4096" required autocomplete="off" placeholder="粘贴单曲链接或歌曲 ID"/></label></div>
+   <div class="personal-inputs" data-personal-audio-fields hidden><label>歌曲名称<input data-personal-song-title maxlength="200" autocomplete="off" placeholder="填写歌曲名称"/></label><label>歌手（可选）<input data-personal-song-artist maxlength="200" autocomplete="off" placeholder="歌手或作者"/></label></div>
+   <div class="personal-form-actions"><button type="submit" data-personal-submit>添加到我的歌单</button><button type="button" data-personal-cancel hidden>取消</button><span>在线歌曲的播放情况取决于音源。</span></div>
+  </form>
+ </details>
+ <p class="personal-status" data-personal-status role="status" aria-live="polite">添加喜欢的歌曲，按自己的顺序听。</p>
+ <p class="personal-empty" data-personal-empty>这里还没有歌曲。可以加入当前歌单，或粘贴单曲链接添加。</p>
+ <ol class="personal-track-list" data-personal-list aria-label="我的歌单，按播放顺序排列"></ol>
+</section>

@@ -229,10 +229,13 @@ export async function loadMetingPlaylist(
 	signal: AbortSignal,
 	fetcher: typeof fetch = fetch,
 	onBackup?: () => void,
+	resource: "playlist" | "song" = "playlist",
 ): Promise<MusicTrack[]> {
 	signal.throwIfAborted();
 	const requests = endpoints.map(() => new AbortController());
-	const abort = () => requests.forEach((request) => request.abort());
+	const abort = () => {
+		for (const request of requests) request.abort();
+	};
 	const timer = setTimeout(abort, 8000);
 	signal.addEventListener("abort", abort, { once: true });
 	try {
@@ -244,7 +247,7 @@ export async function loadMetingPlaylist(
 				const url = new URL(endpoint);
 				url.search = new URLSearchParams({
 					server: source.server,
-					type: "playlist",
+					type: resource,
 					id: source.id,
 				}).toString();
 				const response = await fetcher(url.href, {
@@ -273,13 +276,30 @@ export async function loadMetingPlaylist(
 	} catch {
 		signal.throwIfAborted();
 		throw new Error(
-			"暂时读不到这个歌单。请检查歌单是否公开、平台是否选对，或稍后重试；当前歌单仍可继续听。",
+			resource === "song"
+				? "暂时读不到这首歌，请检查单曲链接或稍后重试。"
+				: "暂时读不到这个歌单。请检查歌单是否公开、平台是否选对，或稍后重试；当前歌单仍可继续听。",
 		);
 	} finally {
 		clearTimeout(timer);
 		signal.removeEventListener("abort", abort);
 		abort();
 	}
+}
+
+export async function loadMetingSong(
+	source: { server: MusicServer; id: string },
+	signal: AbortSignal,
+	fetcher: typeof fetch = fetch,
+): Promise<MusicTrack> {
+	const tracks = await loadMetingPlaylist(
+		source,
+		signal,
+		fetcher,
+		undefined,
+		"song",
+	);
+	return tracks[0];
 }
 
 export function parseLrc(source: string): LyricLine[] {
