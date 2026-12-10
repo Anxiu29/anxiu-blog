@@ -115,6 +115,8 @@ export function githubClient(config, token, fetcher = fetch) {
 							title: a.title,
 							published: a.published,
 							draft: a.draft,
+							pinned: a.pinned,
+							order: a.order,
 							readOnly: a.readOnly,
 						};
 					} catch (error) {

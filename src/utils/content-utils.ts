@@ -1,3 +1,4 @@
+import { comparePostOrder } from "./post-order";
 import { type CollectionEntry, getCollection } from "astro:content";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
@@ -9,16 +10,9 @@ async function getRawSortedPosts(includeTemplateDemos = false) {
 		return data.draft !== true && (includeTemplateDemos || !data.templateDemo);
 	});
 
-	const sorted = allBlogPosts.sort((a, b) => {
-		// 首先按置顶状态排序，置顶文章在前
-		if (a.data.pinned && !b.data.pinned) return -1;
-		if (!a.data.pinned && b.data.pinned) return 1;
-
-		// 如果置顶状态相同，则按发布日期排序
-		const dateA = new Date(a.data.published);
-		const dateB = new Date(b.data.published);
-		return dateA > dateB ? -1 : 1;
-	});
+	const sorted = allBlogPosts.sort((a, b) =>
+		comparePostOrder({ ...a.data, id: a.id }, { ...b.data, id: b.id }),
+	);
 	return sorted;
 }
 

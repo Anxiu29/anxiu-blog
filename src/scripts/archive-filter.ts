@@ -5,6 +5,8 @@ export function initializeArchiveFilter() {
 	const input = document.querySelector<HTMLInputElement>("#archive-query");
 	const category =
 		document.querySelector<HTMLSelectElement>("#archive-category");
+	const sort = document.querySelector<HTMLSelectElement>("#archive-sort");
+	const sortModes = ["homepage", "recent", "oldest", "title"];
 	const status = document.querySelector("#archive-status");
 	const empty = document.querySelector<HTMLElement>("#archive-empty");
 	const clearTag =
@@ -21,6 +23,11 @@ export function initializeArchiveFilter() {
 		input.value = params.get("q") || "";
 		tag = params.get("tag") || "";
 		const requested = params.get("category") || "";
+		const requestedSort = params.get("sort") || "homepage";
+		if (sort)
+			sort.value = sortModes.includes(requestedSort)
+				? requestedSort
+				: "homepage";
 		removeMissingCategory();
 		if (
 			requested &&
@@ -38,6 +45,27 @@ export function initializeArchiveFilter() {
 		const query = input.value.trim();
 		const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
 		const selected = category.value;
+		const selectedSort = sort?.value || "homepage";
+		const ordered =
+			selectedSort === "homepage"
+				? rows
+				: [...rows].sort((a, b) => {
+						if (selectedSort === "title")
+							return (
+								(a.dataset.title || "").localeCompare(
+									b.dataset.title || "",
+									"zh-CN",
+								) || rows.indexOf(a) - rows.indexOf(b)
+							);
+						const difference = (a.dataset.published || "").localeCompare(
+							b.dataset.published || "",
+						);
+						return (
+							(selectedSort === "oldest" ? difference : -difference) ||
+							rows.indexOf(a) - rows.indexOf(b)
+						);
+					});
+		for (const row of ordered) row.parentElement?.append(row);
 		let count = 0;
 		for (const row of rows) {
 			const matches =
@@ -64,13 +92,16 @@ export function initializeArchiveFilter() {
 		if (
 			(url.searchParams.get("q") || "") === query &&
 			(url.searchParams.get("category") || "") === selected &&
-			(url.searchParams.get("tag") || "") === tag
+			(url.searchParams.get("tag") || "") === tag &&
+			(url.searchParams.get("sort") || "homepage") === selectedSort
 		)
 			return;
-		for (const key of ["q", "category", "tag"]) url.searchParams.delete(key);
+		for (const key of ["q", "category", "tag", "sort"])
+			url.searchParams.delete(key);
 		if (query) url.searchParams.set("q", query);
 		if (selected) url.searchParams.set("category", selected);
 		if (tag) url.searchParams.set("tag", tag);
+		if (selectedSort !== "homepage") url.searchParams.set("sort", selectedSort);
 		if (url.href !== location.href) {
 			history[mode === "push" ? "pushState" : "replaceState"](
 				history.state,
@@ -89,6 +120,7 @@ export function initializeArchiveFilter() {
 	input.addEventListener("input", (event) => {
 		if (!composing && !(event as InputEvent).isComposing) filter();
 	});
+	sort?.addEventListener("change", () => filter("push"));
 	category.addEventListener("change", () => {
 		removeMissingCategory();
 		filter("push");
@@ -108,6 +140,7 @@ export function initializeArchiveFilter() {
 		input.value = "";
 		removeMissingCategory();
 		category.value = "";
+		if (sort) sort.value = "homepage";
 		tag = "";
 		filter("push");
 	});

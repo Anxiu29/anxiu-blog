@@ -12,7 +12,20 @@ if (fs.existsSync(filename))
 			fs.readFileSync(filename, "utf8"),
 			{ compilerOptions: { module: 1, target: 99 } },
 		).outputText,
-		{ exports: out },
+		{
+			exports: out,
+			require: () => {
+				const exports = {};
+				vm.runInNewContext(
+					require("typescript").transpileModule(
+						fs.readFileSync(path.join(root, "src/utils/post-order.ts"), "utf8"),
+						{ compilerOptions: { module: 1, target: 99 } },
+					).outputText,
+					{ exports },
+				);
+				return exports;
+			},
+		},
 	);
 test("publishing without a summary is allowed; provided summaries still require valid text, source and review", () => {
 	const value = {
@@ -86,4 +99,56 @@ test("writing statistics support Chinese, English, emoji and empty content", () 
 	assert.equal(info.characters, 10);
 	assert.equal(info.words, 3);
 	assert.equal(info.minutes, 1);
+});
+
+test("homepage order respects pins, manual priority, date and a stable path tie-breaker", () => {
+	const posts = [
+		{
+			path: "new.md",
+			title: "新",
+			published: "2026-12-10",
+			draft: false,
+			order: 0,
+		},
+		{
+			path: "priority.md",
+			title: "排序",
+			published: "2026-01-01",
+			draft: false,
+			order: 20,
+		},
+		{
+			path: "pin.md",
+			title: "置顶",
+			published: "2025-01-01",
+			draft: false,
+			pinned: true,
+			order: 0,
+		},
+		{
+			path: "a.md",
+			title: "同日",
+			published: "2026-12-10",
+			draft: false,
+			order: 0,
+		},
+	];
+	assert.deepEqual(
+		Array.from(
+			out.selectArticles(posts, { filter: "all", query: "", sort: "homepage" }),
+			(p) => p.path,
+		),
+		["pin.md", "priority.md", "a.md", "new.md"],
+	);
+	assert.deepEqual(
+		Array.from(
+			out.selectArticles(posts, {
+				filter: "pinned",
+				query: "",
+				sort: "homepage",
+			}),
+			(p) => p.path,
+		),
+		["pin.md"],
+	);
 });

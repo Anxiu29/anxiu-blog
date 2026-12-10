@@ -331,3 +331,34 @@ test("an unreviewed draft summary removes stale published metadata while retaini
 	assert.equal(parseArticle(raw, "test.md").summary, input.summary);
 	assert.equal(parseArticle(raw, "test.md").summaryHash, "");
 });
+
+test("pin and homepage priority round-trip, defaults preserve legacy metadata, and invalid values fail", () => {
+	const raw = buildArticle(
+		source,
+		{ ...input, pinned: true, order: 25 },
+		false,
+	);
+	const post = parseArticle(raw, "test.md");
+	assert.equal(post.pinned, true);
+	assert.equal(post.order, 25);
+	const legacy = buildArticle(raw, input, false);
+	assert.equal(parseArticle(legacy, "test.md").order, 25);
+	assert.equal(parseArticle(legacy, "test.md").pinned, true);
+	const cleared = parseArticle(
+		buildArticle(raw, { ...input, pinned: false, order: 0 }, false),
+		"test.md",
+	);
+	assert.equal(cleared.pinned, false);
+	assert.equal(cleared.order, 0);
+	for (const extra of [
+		{ pinned: "true" },
+		{ order: -1 },
+		{ order: 1.2 },
+		{ order: "20" },
+		{ order: 10000 },
+	])
+		assert.throws(
+			() => buildArticle(source, { ...input, ...extra }, false),
+			(e) => e.status === 422,
+		);
+});

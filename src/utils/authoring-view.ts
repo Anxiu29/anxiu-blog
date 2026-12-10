@@ -1,3 +1,4 @@
+import { comparePostOrder } from "./post-order";
 type SummaryFields = {
 	title: string;
 	body: string;
@@ -27,6 +28,8 @@ type LibraryPost = {
 	published: string;
 	draft: boolean | null;
 	readOnly?: string;
+	pinned?: boolean;
+	order?: number;
 };
 export function selectArticles<T extends LibraryPost>(
 	posts: T[],
@@ -37,6 +40,7 @@ export function selectArticles<T extends LibraryPost>(
 		.filter(
 			(p) =>
 				(options.filter === "all" ||
+					(options.filter === "pinned" && !p.readOnly && p.pinned === true) ||
 					(options.filter === "readonly" && Boolean(p.readOnly)) ||
 					(!p.readOnly &&
 						((options.filter === "draft" && p.draft === true) ||
@@ -45,9 +49,11 @@ export function selectArticles<T extends LibraryPost>(
 		)
 		.sort(
 			(a, b) =>
-				(options.sort === "title"
-					? a.title.localeCompare(b.title, "zh-CN")
-					: b.published.localeCompare(a.published)) ||
+				(options.sort === "homepage"
+					? comparePostOrder(a, b)
+					: options.sort === "title"
+						? a.title.localeCompare(b.title, "zh-CN")
+						: b.published.localeCompare(a.published)) ||
 				a.path.localeCompare(b.path, "zh-CN"),
 		);
 }

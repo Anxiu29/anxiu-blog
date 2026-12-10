@@ -27,7 +27,11 @@ function fixture(href = "https://blog.test/archive/?keep=1#list") {
 		set value(value) {
 			this._value = value;
 		}
-		removeEventListener(name, fn) { this.listeners[name] = (this.listeners[name] || []).filter(item => item !== fn); }
+		removeEventListener(name, fn) {
+			this.listeners[name] = (this.listeners[name] || []).filter(
+				(item) => item !== fn,
+			);
+		}
 		addEventListener(name, fn) {
 			if (!this.listeners[name]) this.listeners[name] = [];
 			this.listeners[name].push(fn);
@@ -93,9 +97,11 @@ function fixture(href = "https://blog.test/archive/?keep=1#list") {
 		"#archive-status",
 		"#archive-empty",
 		"#archive-clear-tag",
+		"#archive-sort",
 	])
 		nodes[id] = new Element();
 	nodes["#archive-category"] = new Select();
+	nodes["#archive-sort"].value = "homepage";
 	const rows = [
 		{ filterText: "HID 工具 USB 回包", category: "工具", tags: "USB|HID" },
 		{ filterText: "键位配置 USB", category: "工具", tags: "USB" },
@@ -104,6 +110,18 @@ function fixture(href = "https://blog.test/archive/?keep=1#list") {
 		const row = new Element();
 		row.dataset = data;
 		return row;
+	});
+	const list = {
+		children: [...rows],
+		append(row) {
+			this.children = this.children.filter((item) => item !== row);
+			this.children.push(row);
+		},
+	};
+	rows.forEach((row, index) => {
+		row.parentElement = list;
+		row.dataset.title = ["HID", "键位", "雨夜"][index];
+		row.dataset.published = ["2026-01-01", "2026-12-10", "2025-01-01"][index];
 	});
 	const location = new URL(href);
 	const window = new Element();
@@ -147,7 +165,10 @@ function fixture(href = "https://blog.test/archive/?keep=1#list") {
 		window,
 		history,
 		document: {
-			listeners: {}, addEventListener: Element.prototype.addEventListener, removeEventListener: Element.prototype.removeEventListener, emit: Element.prototype.emit,
+			listeners: {},
+			addEventListener: Element.prototype.addEventListener,
+			removeEventListener: Element.prototype.removeEventListener,
+			emit: Element.prototype.emit,
 			querySelector: (key) => nodes[key],
 			querySelectorAll: () => rows,
 			createElement: () => new Element(),
@@ -165,6 +186,8 @@ function fixture(href = "https://blog.test/archive/?keep=1#list") {
 		history,
 		input: nodes["#archive-query"],
 		category: nodes["#archive-category"],
+		sort: nodes["#archive-sort"],
+		list,
 		status: nodes["#archive-status"],
 		empty: nodes["#archive-empty"],
 		clear: nodes["#archive-clear-tag"],
@@ -306,8 +329,35 @@ if (process.argv.includes("--built"))
 		}
 	});
 
-test('page swap removes the old filter history listener',()=>{
- const s = fixture();
- s.doc.emit('astro:before-swap');
- assert.equal(s.window.listeners.popstate.length,0);
+test("page swap removes the old filter history listener", () => {
+	const s = fixture();
+	s.doc.emit("astro:before-swap");
+	assert.equal(s.window.listeners.popstate.length, 0);
+});
+
+test("reader sorting reorders DOM, survives links/history, and resets without losing unrelated URL state", () => {
+	const s = fixture("https://blog.test/archive/?sort=oldest&keep=1#list");
+	assert.equal(s.sort.value, "oldest");
+	assert.deepEqual(
+		s.list.children.map((row) => row.dataset.title),
+		["雨夜", "HID", "键位"],
+	);
+	s.sort.value = "recent";
+	s.sort.emit("change");
+	assert.deepEqual(
+		s.list.children.map((row) => row.dataset.title),
+		["键位", "HID", "雨夜"],
+	);
+	assert.equal(s.location.searchParams.get("sort"), "recent");
+	s.history.back();
+	assert.equal(s.sort.value, "oldest");
+	s.form.emit("reset");
+	assert.equal(s.sort.value, "homepage");
+	assert.deepEqual(
+		s.list.children.map((row) => row.dataset.title),
+		["HID", "键位", "雨夜"],
+	);
+	assert.equal(s.location.searchParams.get("sort"), null);
+	assert.equal(s.location.searchParams.get("keep"), "1");
+	assert.equal(s.location.hash, "#list");
 });

@@ -306,3 +306,24 @@ test("authenticated publishing accepts an article without an AI summary", async 
 	assert.equal(f.writes.length, 1);
 	assert.doesNotMatch(f.files.get("src/content/posts/test.md"), /^aiSummary:/m);
 });
+
+test("pin and homepage priority persist through authenticated save and list responses", async () => {
+	const f = fixture();
+	const old = await (await f.handle(f.req("post?path=test.md"))).json();
+	const res = await f.handle(
+		f.req("post", {
+			...old.article,
+			sha: old.sha,
+			pinned: true,
+			order: 42,
+			draft: false,
+		}),
+	);
+	assert.equal(res.status, 200);
+	const saved = await res.json();
+	assert.equal(saved.article.pinned, true);
+	assert.equal(saved.article.order, 42);
+	const list = await (await f.handle(f.req("posts"))).json();
+	assert.equal(list.posts[0].pinned, true);
+	assert.equal(list.posts[0].order, 42);
+});

@@ -1,3 +1,4 @@
+import { createDraftBackup, settleSavedBackup } from "@/utils/authoring-backup";
 import {
 	selectArticles,
 	summaryIssue,
@@ -15,12 +16,17 @@ type Article = {
 	imageAlt: string;
 	body: string;
 	draft: boolean;
+	pinned?: boolean;
+	order?: number;
 	summary: string;
 	summarySource: string;
 	summaryHash?: string;
 	readOnly?: string;
 };
-type Post = Pick<Article, "path" | "title" | "published" | "readOnly"> & {
+type Post = Pick<
+	Article,
+	"path" | "title" | "published" | "readOnly" | "pinned" | "order"
+> & {
 	draft: boolean | null;
 };
 type Session = {
@@ -70,6 +76,72 @@ export function initializeAuthoringAdmin() {
 	let previewTimer: number | undefined;
 	let composing = false;
 	let lastSavedTime = "";
+	let backups: ReturnType<typeof createDraftBackup> | undefined;
+	let backupTimer: number | undefined;
+	let ownedBackup: { path: string; raw: string } | undefined;
+	const backupToggle = get<HTMLInputElement>("backup-enable");
+	const backupStatus = get("backup-status");
+	function backupPath() {
+		return base?.path || "";
+	}
+	function backupOffer() {
+		get("backup-offer").hidden = true;
+		if (!backups || editor.hidden) return;
+		try {
+			const raw = backups.readRaw(backupPath());
+			if (!raw || !backupToggle.checked || raw === ownedBackup?.raw) return;
+			const record = backups.read(backupPath());
+			get("backup-offer").hidden = false;
+			if (!record) {
+				get("backup-description").textContent =
+					"本机备份格式无法识别。可以先下载留存或移除，再继续自动备份。";
+				get<HTMLButtonElement>("backup-restore").disabled = true;
+				return;
+			}
+			const outdated = record.snapshot.sha !== sha;
+			get("backup-description").textContent =
+				`发现 ${new Date(record.savedAt).toLocaleString("zh-CN")} 的本机备份。` +
+				(outdated
+					? "仓库版本已变化，请下载备份比较后手动合并。"
+					: dirty
+						? "当前还有未保存修改，可下载备份比较。"
+						: "恢复只会填入编辑器，仍需保存后才会提交。");
+			get<HTMLButtonElement>("backup-restore").disabled =
+				outdated || dirty || Boolean(base?.readOnly) || busy;
+		} catch {
+			backupStatus.textContent = "无法读取本机备份，请主动保存或下载正文。";
+		}
+	}
+	function persistLocalBackup() {
+		if (
+			!backups ||
+			!backupToggle.checked ||
+			!dirty ||
+			editor.hidden ||
+			base?.readOnly
+		)
+			return;
+		try {
+			const path = backupPath();
+			const raw = backups.write(
+				path,
+				snapshot(),
+				Date.now(),
+				ownedBackup?.path === path ? ownedBackup.raw : null,
+			);
+			if (raw) {
+				ownedBackup = { path, raw };
+				backupStatus.textContent = "编辑内容已备份到本机；尚未提交到仓库。";
+			}
+		} catch (error) {
+			backupStatus.textContent =
+				error instanceof Error && error.message.startsWith("已有")
+					? error.message
+					: "本机备份未成功，可能是存储受限或已满。请主动保存或下载正文。";
+			backupOffer();
+		}
+	}
+
 	function updateStats() {
 		const stats = writingStats(body.value);
 		get("word-count").textContent =
@@ -111,6 +183,8 @@ export function initializeAuthoringAdmin() {
 				.filter(Boolean),
 			image: field("image").value,
 			imageAlt: field("imageAlt").value,
+			pinned: (field("pinned") as HTMLInputElement).checked,
+			order: Number(field("order").value),
 			body: body.value,
 			summary: field("summary").value,
 			summarySource: field("summarySource").value,
@@ -211,6 +285,7 @@ export function initializeAuthoringAdmin() {
 						? `已保存 · ${lastSavedTime}`
 						: "已保存到 GitHub"
 					: "尚未保存";
+		backupOffer();
 	}
 	function markDirty() {
 		dirty = true;
@@ -219,8 +294,11 @@ export function initializeAuthoringAdmin() {
 		controls();
 		updateStats();
 		schedulePreview();
+		window.clearTimeout(backupTimer);
+		backupTimer = window.setTimeout(persistLocalBackup, 800);
 	}
 	function allowLeave() {
+		persistLocalBackup();
 		return !dirty || window.confirm("当前有未保存修改，确定离开这篇文章吗？");
 	}
 	function renderList() {
@@ -244,7 +322,8 @@ export function initializeAuthoringAdmin() {
 			const title = document.createElement("strong");
 			const meta = document.createElement("small");
 			const badge = document.createElement("em");
-			title.textContent = post.title || post.path;
+			title.textContent =
+				(post.pinned ? "置顶 · " : "") + (post.title || post.path);
 			badge.textContent = post.readOnly
 				? "只读"
 				: post.draft === true
@@ -293,6 +372,8 @@ export function initializeAuthoringAdmin() {
 	function showEditor(article: Article, version: string | null) {
 		base = article;
 		window.clearTimeout(previewTimer);
+		window.clearTimeout(backupTimer);
+		ownedBackup = undefined;
 		automaticPath = "";
 		sha = version;
 		dirty = false;
@@ -313,6 +394,8 @@ export function initializeAuthoringAdmin() {
 		])
 			field(name).value = String(article[name as keyof Article] ?? "");
 		field("tags").value = article.tags.join(", ");
+		(field("pinned") as HTMLInputElement).checked = article.pinned === true;
+		field("order").value = String(article.order || 0);
 		review.checked = false;
 		for (const control of Array.from(form.elements))
 			if (
@@ -353,6 +436,10 @@ export function initializeAuthoringAdmin() {
 		switchTab("edit");
 		controls();
 		renderList();
+		backupStatus.textContent = backupToggle.checked
+			? "本机备份已开启。"
+			: "可自行开启，仅保存在当前浏览器。";
+		backupOffer();
 	}
 	function newPost() {
 		if (busy || !allowLeave()) return;
@@ -400,6 +487,7 @@ export function initializeAuthoringAdmin() {
 	}
 	async function save(draft: boolean) {
 		if (busy || base?.readOnly || !validateForm()) return;
+		persistLocalBackup();
 		const input = { ...snapshot(), draft };
 		const atRevision = revision;
 		setBusy(true);
@@ -418,12 +506,31 @@ export function initializeAuthoringAdmin() {
 				title: saved.article.title,
 				published: saved.article.published,
 				draft: saved.article.draft,
+				pinned: saved.article.pinned,
+				order: saved.article.order,
 				readOnly: saved.article.readOnly,
 			};
 			if (at < 0) {
 				posts.unshift(item);
 				total++;
 			} else posts[at] = item;
+			if (revision !== atRevision) field("path").value = saved.article.path;
+			try {
+				if (backups)
+					ownedBackup = settleSavedBackup(
+						backups,
+						ownedBackup,
+						snapshot(),
+						revision !== atRevision,
+					);
+				if (revision !== atRevision && ownedBackup)
+					backupStatus.textContent = "保存期间的新修改已备份到本机，尚未提交。";
+			} catch (error) {
+				backupStatus.textContent =
+					error instanceof Error
+						? error.message
+						: "文章已提交，但新的本机备份未能更新。请主动保存或下载正文。";
+			}
 			if (revision === atRevision) showEditor(saved.article, saved.sha);
 			else {
 				(field("path") as HTMLInputElement).readOnly = true;
@@ -590,6 +697,82 @@ export function initializeAuthoringAdmin() {
 		}
 		markDirty();
 	});
+	backupToggle.addEventListener("change", () => {
+		try {
+			backups?.setEnabled(backupToggle.checked);
+			backupStatus.textContent = backupToggle.checked
+				? "本机自动备份已开启。"
+				: "本机自动备份已关闭，已有备份仍保留。";
+			backupOffer();
+			persistLocalBackup();
+		} catch {
+			backupToggle.checked = false;
+			backupStatus.textContent = "无法使用本机存储，请主动保存或下载正文。";
+		}
+	});
+	get("backup-restore").addEventListener("click", () => {
+		if (busy || dirty || base?.readOnly || !backups) return;
+		try {
+			const record = backups.read(backupPath());
+			if (!record || record.snapshot.sha !== sha) {
+				backupOffer();
+				return;
+			}
+			for (const [name, value] of Object.entries(record.snapshot)) {
+				if (["sha", "summaryReviewed", "pinned", "tags"].includes(name))
+					continue;
+				field(name).value = String(value);
+			}
+			field("tags").value = record.snapshot.tags.join(", ");
+			(field("pinned") as HTMLInputElement).checked = record.snapshot.pinned;
+			review.checked = false;
+			ownedBackup = { path: backupPath(), raw: record.raw };
+			get("backup-offer").hidden = true;
+			markDirty();
+			message(
+				"本机备份已恢复到编辑器，请核对后保存。摘要如有填写，需重新核对。",
+			);
+		} catch {
+			backupStatus.textContent = "无法恢复备份，请尝试下载备份。";
+		}
+	});
+	get("backup-download").addEventListener("click", () => {
+		try {
+			const raw = backups?.readRaw(backupPath());
+			if (!raw) return;
+			const url = URL.createObjectURL(
+				new Blob([raw], { type: "application/json;charset=utf-8" }),
+			);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = "文章编辑备份.json";
+			link.click();
+			window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+		} catch {
+			backupStatus.textContent = "无法读取备份，请检查浏览器存储。";
+		}
+	});
+	get("backup-discard").addEventListener("click", () => {
+		try {
+			const raw = backups?.readRaw(backupPath());
+			if (raw) backups?.remove(backupPath(), raw);
+			ownedBackup = undefined;
+			backupOffer();
+			backupStatus.textContent = "已移除这篇文章的本机备份，编辑内容不受影响。";
+		} catch {
+			backupStatus.textContent = "未能移除备份，请检查浏览器存储。";
+		}
+	});
+	window.addEventListener("storage", () => {
+		try {
+			if (backups) backupToggle.checked = backups.enabled();
+			if (!backupToggle.checked)
+				backupStatus.textContent = "本机自动备份已关闭，已有备份仍保留。";
+			backupOffer();
+		} catch {
+			backupStatus.textContent = "无法读取本机备份，请主动保存或下载正文。";
+		}
+	});
 	get("save").addEventListener("click", () => void save(true));
 	get("publish").addEventListener("click", preparePublish);
 	get("publish-cancel").addEventListener("click", () => dialog.close());
@@ -711,6 +894,7 @@ export function initializeAuthoringAdmin() {
 	});
 	window.addEventListener("beforeunload", (event) => {
 		if (dirty) {
+			persistLocalBackup();
 			event.preventDefault();
 			Reflect.set(event, "returnValue", "");
 		}
@@ -738,6 +922,17 @@ export function initializeAuthoringAdmin() {
 		try {
 			session = await api<Session>("session");
 			if (session.authenticated) {
+				try {
+					backups = createDraftBackup(
+						localStorage,
+						JSON.stringify([session.repo, session.branch, session.login]),
+					);
+					backupToggle.checked = backups.enabled();
+				} catch {
+					backupToggle.disabled = true;
+					backupStatus.textContent =
+						"当前浏览器不允许本机备份；仍可正常保存到仓库。";
+				}
 				welcome.hidden = true;
 				workspace.hidden = false;
 				get("user").textContent = session.login || "";

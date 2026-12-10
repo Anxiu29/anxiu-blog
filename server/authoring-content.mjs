@@ -64,6 +64,8 @@ export function parseArticle(raw, path) {
 		imageAlt: String(data.imageAlt || ""),
 		body,
 		draft: data.draft === true,
+		pinned: data.pinned === true,
+		order: Number.isInteger(data.order) ? data.order : 0,
 		summary: String(pending ? pending.text || "" : data.aiSummary?.text || ""),
 		summarySource: String(
 			pending ? pending.source || "" : data.aiSummary?.source || "",
@@ -114,6 +116,20 @@ export function buildArticle(existing, input, draft) {
 		: { doc: parseDocument("{}", { schema: "yaml-1.1" }), data: {} };
 	if (existing && parseArticle(existing, input.path).readOnly)
 		throw new HttpError(403, "这篇文章只能在本地维护，后台不会覆盖。");
+	const pinned =
+		input.pinned === undefined ? (original.data.pinned ?? false) : input.pinned;
+	const order =
+		input.order === undefined ? (original.data.order ?? 0) : input.order;
+	if (
+		typeof pinned !== "boolean" ||
+		!Number.isInteger(order) ||
+		order < 0 ||
+		order > 9999
+	)
+		throw new HttpError(
+			422,
+			"置顶须为开关值，首页排序权重须为 0–9999 的整数。",
+		);
 	const title = string(input.title, 200, "标题");
 	const body = string(input.body, 450000, "正文", false);
 	const description = string(input.description, 600, "简介");
@@ -164,6 +180,8 @@ export function buildArticle(existing, input, draft) {
 		tags,
 		image,
 		imageAlt,
+		pinned,
+		order,
 		draft,
 	}))
 		doc.set(key, value);
