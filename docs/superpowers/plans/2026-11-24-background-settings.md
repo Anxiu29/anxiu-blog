@@ -1,16 +1,18 @@
-# 背景自定义 Implementation Plan
+# 背景自定义 实施计划
 
-> **For agentic workers:** 使用 executing-plans，在当前项目执行，最后一次只读审查。
+> **执行说明：** 使用 `executing-plans` 在当前项目执行，最后进行一次只读审查。
 
-**Goal:** 添加私密、可恢复、有持久化和失败反馈的背景自定义。
-**Architecture:** BackgroundSettings.astro 负责面板；background-settings.ts 负责规范化与设置读写；background-storage.ts 负责 IndexedDB 图片；appearance.ts 负责控件与渲染。样式在 background-settings.css，JournalLayout 接入。
-**Tech Stack:** 现有 Astro/TypeScript/CSS、原生 dialog/IndexedDB，无新依赖。
-**Spec:** ../specs/2026-11-24-background-settings.md
+**目标：** 添加私密、可恢复、有持久化和失败反馈的背景自定义。
+**架构：** BackgroundSettings.astro 负责面板；background-settings.ts 负责规范化与设置读写；background-storage.ts 负责 IndexedDB 图片；appearance.ts 负责控件与渲染。样式在 background-settings.css，JournalLayout 接入。
+**技术栈：** 现有 Astro/TypeScript/CSS、原生 dialog/IndexedDB，无新依赖。
+**设计依据：** ../specs/2026-11-24-background-settings.md
 
-## Global Constraints
+## 全局约束
+
 不提交/部署/推送；保留现有工程与预览；不改原始工具/游戏/下载；不运行设备或第三方脚本。继续采用用户指定的天蓝色系，不使用生成插画。
 
-## Review Focus
+## 审查重点
+
 存储拒绝/损坏、图片与重置竞态、数据不能注入 CSS/HTML、多个弹窗焦点/快捷键、手机/深色可读性。
 
 - [x] 纯设置模型：版本、白名单、数值边界和安全存储。先执行缺失模型的失败检查，再实现并运行规范化验证。
@@ -29,6 +31,7 @@ Ruling: 继续使用现有预览目录，避免迁移用户未提交工程；本
 
 
 ## 内置图片选择追加
+
 用户要求“加几个图片选择”。选用四张实景照片：晴日流云、雪山湖泊、海面微光、林间小径；原图和缩略图已目视核对，来源页与 Unsplash 许可已核实。
 - [x] 在图片背景模式中添加四张缩略图卡片；选择与参数持久化，支持同页切换和刷新/跨页恢复。
 - [x] 原有本地图片继续保存在 IndexedDB；切到内置背景不删除本地图片，提供“使用此图”返回；删除本地图片不取消正在用的内置背景。
