@@ -294,3 +294,40 @@ test("Markdown leading indentation survives save and preview, while final UTF-8 
 		(e) => e.status === 422,
 	);
 });
+
+test("summaries are optional for publishing and clearing one removes all summary metadata", () => {
+	const empty = {
+		...input,
+		summary: "",
+		summarySource: "",
+		summaryReviewed: false,
+	};
+	const published = buildArticle(source, empty, false);
+	assert.equal(parseArticle(published, "test.md").draft, false);
+	assert.doesNotMatch(published, /^aiSummary:|^editorDraftSummary:/m);
+	const summarized = buildArticle(source, input, false);
+	for (const draft of [true, false]) {
+		const cleared = buildArticle(summarized, empty, draft);
+		assert.equal(parseArticle(cleared, "test.md").summary, "");
+		assert.doesNotMatch(cleared, /^aiSummary:|^editorDraftSummary:/m);
+	}
+	assert.throws(
+		() => buildArticle(source, { ...empty, summary: "短" }, false),
+		(e) => e.status === 422,
+	);
+	assert.throws(
+		() => buildArticle(source, { ...empty, summary: input.summary }, false),
+		(e) => e.status === 422,
+	);
+});
+test("an unreviewed draft summary removes stale published metadata while retaining editable text", () => {
+	const summarized = buildArticle(source, input, false);
+	const raw = buildArticle(
+		summarized,
+		{ ...input, body: "改过的正文", summaryReviewed: false },
+		true,
+	);
+	assert.doesNotMatch(raw, /^aiSummary:/m);
+	assert.equal(parseArticle(raw, "test.md").summary, input.summary);
+	assert.equal(parseArticle(raw, "test.md").summaryHash, "");
+});

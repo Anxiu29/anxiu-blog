@@ -1,3 +1,9 @@
+import {
+	selectArticles,
+	summaryIssue,
+	writingStats,
+} from "@/utils/authoring-view";
+
 type Article = {
 	path: string;
 	title: string;
@@ -60,6 +66,34 @@ export function initializeAuthoringAdmin() {
 	let coverUrl = "";
 	let previewVersion = 0;
 	let automaticPath = "";
+	let writingMode: "edit" | "split" | "preview" = "edit";
+	let previewTimer: number | undefined;
+	let composing = false;
+	let lastSavedTime = "";
+	function updateStats() {
+		const stats = writingStats(body.value);
+		get("word-count").textContent =
+			`${stats.characters.toLocaleString()} 字符 · 约 ${stats.minutes} 分钟`;
+	}
+	function validateForm() {
+		if (!form.checkValidity()) {
+			const invalid = form.querySelector<HTMLElement>(":invalid");
+			const details = invalid?.closest("details");
+			if (details) details.open = true;
+		}
+		return form.reportValidity();
+	}
+	function schedulePreview() {
+		window.clearTimeout(previewTimer);
+		if (writingMode === "split" && !composing)
+			previewTimer = window.setTimeout(() => void preview(), 650);
+	}
+	function setFocus(enabled: boolean) {
+		document.body.classList.toggle("admin-focus", enabled);
+		get("focus").setAttribute("aria-pressed", String(enabled));
+		get("focus").textContent = enabled ? "退出专注" : "专注写作";
+	}
+
 	const message = (text: string, error = false) => {
 		feedback.textContent = text;
 		feedback.dataset.error = String(error);
@@ -150,6 +184,7 @@ export function initializeAuthoringAdmin() {
 			"withdraw",
 			"cover-upload",
 			"body-upload",
+			"clear-summary",
 		])
 			get<HTMLButtonElement>(name).disabled = busy || readOnly;
 		for (const name of ["new", "empty-new", "refresh", "more", "logout"])
@@ -160,12 +195,21 @@ export function initializeAuthoringAdmin() {
 		get("withdraw").hidden = !sha || base?.draft !== false;
 		get("publish").textContent =
 			base?.draft === false ? "更新发布" : "发布文章";
+		get("save-state").dataset.state = busy
+			? "busy"
+			: dirty
+				? "dirty"
+				: sha
+					? "saved"
+					: "new";
 		get("save-state").textContent = busy
 			? "正在处理…"
 			: dirty
 				? "有未保存修改"
 				: sha
-					? "已保存到 GitHub"
+					? lastSavedTime
+						? `已保存 · ${lastSavedTime}`
+						: "已保存到 GitHub"
 					: "尚未保存";
 	}
 	function markDirty() {
@@ -173,8 +217,8 @@ export function initializeAuthoringAdmin() {
 		revision++;
 		previewVersion++;
 		controls();
-		get("word-count").textContent =
-			`${Array.from(body.value).length.toLocaleString()} 字符`;
+		updateStats();
+		schedulePreview();
 	}
 	function allowLeave() {
 		return !dirty || window.confirm("当前有未保存修改，确定离开这篇文章吗？");
@@ -182,13 +226,11 @@ export function initializeAuthoringAdmin() {
 	function renderList() {
 		const query = get<HTMLInputElement>("search").value.trim().toLowerCase();
 		const filter = get<HTMLSelectElement>("filter").value;
-		const shown = posts.filter(
-			(p) =>
-				(filter === "all" ||
-					(filter === "draft" && p.draft === true) ||
-					(filter === "published" && p.draft === false)) &&
-				(!query || `${p.title} ${p.path}`.toLowerCase().includes(query)),
-		);
+		const shown = selectArticles(posts, {
+			filter,
+			query,
+			sort: get<HTMLSelectElement>("sort").value,
+		});
 		list.replaceChildren();
 		for (const post of shown) {
 			const button = document.createElement("button");
@@ -221,11 +263,12 @@ export function initializeAuthoringAdmin() {
 		}
 		get("count").textContent = String(total);
 		get("list-status").textContent = shown.length
-			? `已加载 ${posts.length} / ${total} 篇`
+			? `显示 ${shown.length} 篇 · 已加载 ${posts.length} / ${total}`
 			: posts.length
 				? "没有找到匹配的文章。"
 				: "还没有文章，从新的记录开始。";
 		get("more").hidden = nextOffset === null;
+		get("list-empty").hidden = shown.length > 0 || posts.length === 0;
 	}
 	async function loadPosts(more = false) {
 		if (busy) return;
@@ -249,6 +292,7 @@ export function initializeAuthoringAdmin() {
 	}
 	function showEditor(article: Article, version: string | null) {
 		base = article;
+		window.clearTimeout(previewTimer);
 		automaticPath = "";
 		sha = version;
 		dirty = false;
@@ -292,9 +336,13 @@ export function initializeAuthoringAdmin() {
 		get("empty").hidden = true;
 		editor.hidden = false;
 		get("commit").hidden = true;
+		const metadata = form.querySelector<HTMLDetailsElement>(".admin-metadata");
+		if (metadata) metadata.open = false;
+		const summaryDetails =
+			form.querySelector<HTMLDetailsElement>(".admin-summary");
+		if (summaryDetails) summaryDetails.open = false;
 		message("");
-		get("word-count").textContent =
-			`${Array.from(body.value).length.toLocaleString()} 字符`;
+		updateStats();
 		const preview = get<HTMLImageElement>("cover-preview");
 		preview.hidden = true;
 		preview.removeAttribute("src");
@@ -308,6 +356,7 @@ export function initializeAuthoringAdmin() {
 	}
 	function newPost() {
 		if (busy || !allowLeave()) return;
+		lastSavedTime = "";
 		const today = new Date();
 		const date = [
 			today.getFullYear(),
@@ -335,6 +384,7 @@ export function initializeAuthoringAdmin() {
 	}
 	async function openPost(path: string) {
 		if (busy || !allowLeave()) return;
+		lastSavedTime = "";
 		loadingPost = true;
 		setBusy(true);
 		try {
@@ -349,13 +399,17 @@ export function initializeAuthoringAdmin() {
 		}
 	}
 	async function save(draft: boolean) {
-		if (busy || base?.readOnly || !form.reportValidity()) return;
+		if (busy || base?.readOnly || !validateForm()) return;
 		const input = { ...snapshot(), draft };
 		const atRevision = revision;
 		setBusy(true);
 		message(draft ? "正在保存草稿到 GitHub…" : "正在提交文章，请稍候…");
 		try {
 			const saved = await api<Saved>("post", input);
+			lastSavedTime = new Date().toLocaleTimeString("zh-CN", {
+				hour: "2-digit",
+				minute: "2-digit",
+			});
 			sha = saved.sha;
 			base = saved.article;
 			const at = posts.findIndex((p) => p.path === saved.article.path);
@@ -396,35 +450,39 @@ export function initializeAuthoringAdmin() {
 		}
 	}
 	function preparePublish() {
-		if (busy || base?.readOnly || !form.reportValidity()) return;
+		if (busy || base?.readOnly || !validateForm()) return;
 		const value = snapshot();
-		const unchanged =
-			base &&
-			base.title.trim() === value.title.trim() &&
-			base.body.trim() === value.body.trim() &&
-			base.summary.trim() === value.summary.trim() &&
-			base.summarySource.trim() === value.summarySource.trim();
-		if (
-			value.summary.trim().length < 20 ||
-			!value.summarySource.trim() ||
-			(!value.summaryReviewed && !(unchanged && base?.summaryHash))
-		) {
-			const summaryDetails =
-				form.querySelector<HTMLDetailsElement>(".admin-summary");
-			if (summaryDetails) summaryDetails.open = true;
+		if (!value.body.trim()) {
+			switchTab("edit");
+			message("请先写一点正文，再发布文章。", true);
+			body.focus();
+			return;
+		}
+		const issue = summaryIssue(value, base);
+		if (issue) {
+			const details = form.querySelector<HTMLDetailsElement>(".admin-summary");
+			if (details) details.open = true;
 			message(
-				"发布前请填写 20–400 字的 AI 摘要、实际来源，并核对与当前正文一致。",
+				issue === "length"
+					? "AI 摘要可留空；填写时需要 20–400 字。"
+					: issue === "source"
+						? "请填写摘要的实际生成来源，或移除摘要后发布。"
+						: "请核对摘要与当前正文一致，再勾选确认；也可以移除摘要。",
 				true,
 			);
-			field(
-				value.summary.trim().length < 20 ? "summary" : "summarySource",
+			(issue === "review"
+				? review
+				: field(issue === "length" ? "summary" : "summarySource")
 			).focus();
 			return;
 		}
 		get("publish-description").textContent = `${value.title} · ${value.path}`;
 		dialog.showModal();
 	}
-	function switchTab(mode: "edit" | "preview") {
+	function switchTab(mode: "edit" | "split" | "preview") {
+		writingMode = mode;
+		window.clearTimeout(previewTimer);
+		get("writing-surface").dataset.mode = mode;
 		for (const tab of document.querySelectorAll<HTMLButtonElement>(
 			"[data-admin-tab]",
 		)) {
@@ -432,9 +490,9 @@ export function initializeAuthoringAdmin() {
 			tab.setAttribute("aria-selected", String(selected));
 			tab.tabIndex = selected ? 0 : -1;
 		}
-		get("edit-panel").hidden = mode !== "edit";
-		get("preview-panel").hidden = mode !== "preview";
-		if (mode === "preview") void preview();
+		get("edit-panel").hidden = mode === "preview";
+		get("preview-panel").hidden = mode === "edit";
+		if (mode !== "edit") void preview();
 		else previewVersion++;
 	}
 	async function preview() {
@@ -554,20 +612,62 @@ export function initializeAuthoringAdmin() {
 	get("more").addEventListener("click", () => void loadPosts(true));
 	get("search").addEventListener("input", renderList);
 	get("filter").addEventListener("change", renderList);
+	get("sort").addEventListener("change", renderList);
+	get("clear-filter").addEventListener("click", () => {
+		get<HTMLInputElement>("search").value = "";
+		get<HTMLSelectElement>("filter").value = "all";
+		renderList();
+		get("search").focus();
+	});
+	get("focus").addEventListener("click", () =>
+		setFocus(!document.body.classList.contains("admin-focus")),
+	);
+	get("clear-summary").addEventListener("click", () => {
+		if (busy || base?.readOnly) return;
+		field("summary").value = "";
+		field("summarySource").value = "";
+		review.checked = false;
+		markDirty();
+		message("已移除摘要，保存或发布后生效。");
+	});
+	body.addEventListener("compositionstart", () => {
+		composing = true;
+		window.clearTimeout(previewTimer);
+	});
+	body.addEventListener("compositionend", () => {
+		composing = false;
+		schedulePreview();
+	});
+	document.addEventListener("keydown", (event) => {
+		if (
+			event.key === "Escape" &&
+			!event.isComposing &&
+			!dialog.open &&
+			document.body.classList.contains("admin-focus")
+		) {
+			setFocus(false);
+			get("focus").focus();
+		}
+	});
 	get("cover-upload").addEventListener("click", () => chooseImage("cover"));
 	get("body-upload").addEventListener("click", () => chooseImage("body"));
 	for (const tab of document.querySelectorAll<HTMLButtonElement>(
 		"[data-admin-tab]",
 	)) {
 		tab.addEventListener("click", () =>
-			switchTab(tab.dataset.adminTab as "edit" | "preview"),
+			switchTab(tab.dataset.adminTab as "edit" | "split" | "preview"),
 		);
 		tab.addEventListener("keydown", (event) => {
 			if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
 				event.preventDefault();
-				const other = document.querySelector<HTMLButtonElement>(
-					`[data-admin-tab="${tab.dataset.adminTab === "edit" ? "preview" : "edit"}"]`,
+				const tabs = Array.from(
+					document.querySelectorAll<HTMLButtonElement>("[data-admin-tab]"),
 				);
+				const next =
+					(tabs.indexOf(tab) +
+						(event.key === "ArrowRight" ? 1 : tabs.length - 1)) %
+					tabs.length;
+				const other = tabs[next];
 				other?.focus();
 				other?.click();
 			}

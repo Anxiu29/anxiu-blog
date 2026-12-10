@@ -140,11 +140,11 @@ export function buildArticle(existing, input, draft) {
 	const source = string(input.summarySource ?? "", 80, "摘要来源");
 	const hash = summaryHash(title, body);
 	const old = original.data.aiSummary;
-	if (!draft) {
+	if (!draft && summary) {
 		if (summary.length < 20 || !source)
 			throw new HttpError(
 				422,
-				"发布前请填写 20–400 字的 AI 摘要及实际生成来源。",
+				"AI 摘要可留空；填写时请提供 20–400 字摘要及实际生成来源。",
 			);
 		if (
 			input.summaryReviewed !== true &&
@@ -182,8 +182,11 @@ export function buildArticle(existing, input, draft) {
 	) {
 		doc.set("aiSummary", { text: summary, source, contentHash: hash });
 		doc.delete("editorDraftSummary");
-	} else if (draft) {
-		doc.set("editorDraftSummary", { text: summary, source });
+	} else {
+		doc.delete("aiSummary");
+		if (draft && summary)
+			doc.set("editorDraftSummary", { text: summary, source });
+		else doc.delete("editorDraftSummary");
 	}
 	const content = `---\n${doc.toString({ lineWidth: 0 })}---\n${body}${body.endsWith("\n") ? "" : "\n"}`;
 	if (Buffer.byteLength(content, "utf8") > 500000)

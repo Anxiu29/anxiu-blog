@@ -285,3 +285,24 @@ test("oversized final UTF-8 article never reaches a GitHub write", async () => {
 	assert.equal((await f.handle(tooLarge)).status, 413);
 	assert.equal(f.writes.length, 0);
 });
+
+test("authenticated publishing accepts an article without an AI summary", async () => {
+	const f = fixture();
+	const old = await (await f.handle(f.req("post?path=test.md"))).json();
+	const res = await f.handle(
+		f.req("post", {
+			...old.article,
+			sha: old.sha,
+			draft: false,
+			summary: "",
+			summarySource: "",
+			summaryReviewed: false,
+		}),
+	);
+	assert.equal(res.status, 200);
+	const result = await res.json();
+	assert.equal(result.article.draft, false);
+	assert.equal(result.article.summary, "");
+	assert.equal(f.writes.length, 1);
+	assert.doesNotMatch(f.files.get("src/content/posts/test.md"), /^aiSummary:/m);
+});

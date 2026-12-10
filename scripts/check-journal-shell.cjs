@@ -11,7 +11,7 @@ const routes = [
 	"/tools/",
 	"/projects/",
 	"/search/",
- "/saved/",
+	"/saved/",
 	"/todo/",
 	"/photos/",
 	"/music/",
@@ -53,8 +53,8 @@ for (const route of routes) {
 		checkedLinks++;
 	}
 	if (route.startsWith("/posts/")) {
-		assert.match(html, /data-ai-summary/);
-		if (route === "/posts/webhid-tool-guide/") assert.match(html, /class="article-guide"/);
+		if (route === "/posts/webhid-tool-guide/")
+			assert.match(html, /class="article-guide"/);
 		assert.match(html, /class="article-attribution"/);
 	}
 	if (route === "/todo/") {
@@ -71,18 +71,36 @@ for (const route of routes) {
 	);
 }
 const home = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const second = fs.readFileSync(path.join(root, "2/index.html"), "utf8");
 const postUrls = (html) =>
 	[...html.matchAll(/class="post-summary">\s*<a href="([^"]+)"/g)].map(
 		(m) => m[1],
 	);
-const firstPosts = postUrls(home);
-const secondPosts = postUrls(second);
-assert.equal(firstPosts.length, 6);
-assert.equal(secondPosts.length, 3);
+// 文章由后台持续新增，以源文件的公开状态核对全部分页，避免写死篇数。
+const YAML = require("yaml");
+const postsDir = path.resolve("src/content/posts");
+const contentFiles = fs
+	.readdirSync(postsDir, { recursive: true })
+	.filter((name) => /\.mdx?$/i.test(name));
+const publicCount = contentFiles.filter((name) => {
+	const source = fs.readFileSync(path.join(postsDir, name), "utf8");
+	const metadata =
+		YAML.parse(source.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] || "") || {};
+	return metadata.draft !== true && !metadata.templateDemo;
+}).length;
+const pageCount = Math.ceil(publicCount / 6);
+const allPostUrls = [];
+for (let page = 1; page <= pageCount; page++) {
+	const html =
+		page === 1
+			? home
+			: fs.readFileSync(path.join(root, String(page), "index.html"), "utf8");
+	const urls = postUrls(html);
+	assert.equal(urls.length, Math.min(6, publicCount - (page - 1) * 6));
+	allPostUrls.push(...urls);
+}
 assert.equal(
-	new Set([...firstPosts, ...secondPosts]).size,
-	9,
+	new Set(allPostUrls).size,
+	publicCount,
 	"Pagination repeats or omits a public post",
 );
 const data =
@@ -93,5 +111,5 @@ assert.doesNotMatch(
 	"Private, draft or template records leaked into search",
 );
 console.log(
-	`PASS pagination: 9 distinct public posts across 2 pages; ${checkedLinks} local links/assets checked.`,
+	`PASS pagination: ${publicCount} distinct public posts across ${pageCount} pages; ${checkedLinks} local links/assets checked.`,
 );

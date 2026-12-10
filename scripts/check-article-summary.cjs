@@ -28,7 +28,7 @@ test('private, draft and template summaries never render even with valid data',(
  for(const restriction of [{password:'secret'},{draft:true},{templateDemo:true}]) assert.equal(resolveArticleSummary({...entry,data:{...entry.data,...restriction}}),undefined);
  assert.equal(resolveArticleSummary({body:'',data:{title:'没有摘要'}}),undefined);
 });
-if(process.argv.includes('--built')) test('all public articles ship readable summaries without exposing protected or template content',()=>{
+if(process.argv.includes('--built')) test('optional public summaries remain readable and protected or template content stays hidden',()=>{
  const postDir=path.join(repo,'dist/posts');
  let checked=0;
  for(const item of fs.readdirSync(postDir,{withFileTypes:true})) {
@@ -37,12 +37,11 @@ if(process.argv.includes('--built')) test('all public articles ship readable sum
   if(!fs.existsSync(filename))continue;
   const html=fs.readFileSync(filename,'utf8');
   if(/<meta[^>]+name="robots"[^>]+content="[^"]*noindex/i.test(html)) {assert.ok(!html.includes('data-ai-summary'),item.name);continue;}
-  assert.match(html,/data-ai-summary/,item.name+' contains a real summary');
+  if(!html.includes('data-ai-summary')) { assert.ok(!html.includes('class="summary-readable"'),item.name+' has no fabricated summary'); continue; }
   assert.match(html,/class="summary-readable">[^<]{20,}/,item.name+' remains readable without scripts');
   assert.ok(html.indexOf('data-ai-summary')<html.indexOf('class="article-body"'),item.name+' summary precedes body');
   checked++;
  }
- assert.ok(checked>=9,'all current public articles checked');
  console.log('Public article summary coverage: '+checked);
 });
 

@@ -5,7 +5,7 @@ const built = process.argv.includes('--built');
 const checks = [
  'check-deployment.cjs', 'check-daily-quote.cjs', 'check-background-video.cjs', 'check-background-photos.cjs', 'check-post-view.cjs', 'check-hid-appearance.cjs', 'check-navigation-layers.cjs',
  'check-article-summary.cjs', 'check-journal-reading.cjs', 'check-reading-resume.cjs', 'check-journal-media.cjs',
- 'check-journal-discovery.cjs', 'check-authoring.mjs', 'check-authoring-admin.mjs', 'check-authoring-router.mjs',
+ 'check-journal-discovery.cjs', 'check-authoring.mjs', 'check-authoring-admin.mjs', 'check-authoring-view.cjs', 'check-authoring-router.mjs',
  'check-authoring-interactions.mjs', 'check-new-post.mjs',
  'check-journal-covers.cjs', 'check-journal-article.cjs',
  'check-journal-search.cjs', 'check-journal-archive.cjs',
