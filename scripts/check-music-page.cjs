@@ -73,3 +73,15 @@ for(const page of [home,html]) {
  assert.ok(page.includes('id="pet-lyric-line"'));
 }
 console.log('PASS music pet markup: one pet, shared transport, lyric toggle and no like control.');
+
+const admin = fs.readFileSync(path.join(root, 'admin/index.html'), 'utf8');
+assert.equal([...admin.matchAll(/<audio\b/g)].length, 1, 'writing room shares exactly one audio player');
+assert.ok(admin.includes('data-astro-transition-persist="journal-player"'));
+assert.ok(admin.includes('name="astro-view-transitions-enabled"'));
+assert.ok(admin.includes('id="open-music"'));
+assert.ok(admin.includes('data-music-page="false"'));
+assert.doesNotMatch(home.match(/<a\b[^>]*href="\/admin\/"[^>]*>/)[0], /data-astro-reload/, 'writing-room link must use persistent navigation');
+assert.match(admin.match(/<a\b[^>]*href="\/api\/authoring\/login"[^>]*>/)[0], /data-astro-reload/, 'OAuth login remains a real navigation');
+const adminIds = [...admin.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(adminIds.length, new Set(adminIds).size, 'writing-room controls must have unique IDs');
+console.log('PASS writing-room build: shared persistent player, client router, unique IDs and explicit OAuth boundary.');

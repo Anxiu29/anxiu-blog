@@ -86,7 +86,8 @@ export function initializeJournalMusic() {
 		if (!element) throw new Error(`Missing music control: ${selector}`);
 		return element;
 	};
-	const opener = find<HTMLButtonElement>("#open-music");
+	let opener = find<HTMLButtonElement>("#open-music");
+	const boundOpeners = new WeakSet<HTMLButtonElement>();
 	const seek = find<HTMLInputElement>("#music-seek");
 	const volume = find<HTMLInputElement>("#music-volume");
 	const repeat = find<HTMLButtonElement>("[data-music-repeat]");
@@ -123,11 +124,16 @@ export function initializeJournalMusic() {
 		find<HTMLButtonElement>("[data-music-toggle]"),
 		find<HTMLButtonElement>('[data-pet-action="toggle"]'),
 	];
-	opener.addEventListener("click", () => {
-		if (!embedded) return;
-		panel.scrollIntoView({ block: "center" });
-		toggles[0]?.focus({ preventScroll: true });
-	});
+	function bindOpener() {
+		opener = find<HTMLButtonElement>("#open-music");
+		if (boundOpeners.has(opener)) return;
+		boundOpeners.add(opener);
+		opener.addEventListener("click", () => {
+			if (!embedded) return;
+			panel.scrollIntoView({ block: "center" });
+			toggles[0]?.focus({ preventScroll: true });
+		});
+	}
 	const storageKey = "anxiu-journal-music-v1";
 	let saved: SavedMusic = {};
 	try {
@@ -1815,6 +1821,7 @@ export function initializeJournalMusic() {
 		}
 	}
 	function syncMode() {
+		bindOpener();
 		const mode = document.body?.dataset.musicPage;
 		if (mode !== undefined) embedded = mode === "true";
 		if (panel.matches(":popover-open")) panel.hidePopover();

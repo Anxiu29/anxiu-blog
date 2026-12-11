@@ -5,6 +5,10 @@ import {
 	writingStats,
 } from "@/utils/authoring-view";
 
+import { bindAuthoringNavigation } from "./authoring-navigation";
+
+const initializedEditors = new WeakSet<HTMLElement>();
+
 type Article = {
 	path: string;
 	title: string;
@@ -43,8 +47,12 @@ type Session = {
 type Saved = { article: Article; sha: string; commitUrl?: string };
 
 export function initializeAuthoringAdmin() {
+	const foundRoot = document.querySelector<HTMLElement>(".admin-shell");
+	if (!foundRoot || initializedEditors.has(foundRoot)) return;
+	const root = foundRoot;
+	initializedEditors.add(root);
 	const get = <T extends HTMLElement = HTMLElement>(name: string) => {
-		const node = document.querySelector<T>(`[data-admin-${name}]`);
+		const node = root.querySelector<T>(`[data-admin-${name}]`);
 		if (!node) throw Error(`缺少写作控件：${name}`);
 		return node;
 	};
@@ -81,6 +89,16 @@ export function initializeAuthoringAdmin() {
 	let ownedBackup: { path: string; raw: string } | undefined;
 	const backupToggle = get<HTMLInputElement>("backup-enable");
 	const backupStatus = get("backup-status");
+	const lifetime = bindAuthoringNavigation({
+		canLeave: () => !busy && allowLeave(),
+		hasChanges: () => dirty,
+		backup: persistLocalBackup,
+		cleanup: () => {
+			window.clearTimeout(previewTimer);
+			window.clearTimeout(backupTimer);
+			previewVersion++;
+		},
+	});
 	function backupPath() {
 		return base?.path || "";
 	}
@@ -197,6 +215,7 @@ export function initializeAuthoringAdmin() {
 			const state = await fetch("/api/authoring/session", {
 				cache: "no-store",
 				credentials: "same-origin",
+				signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(40000)]),
 			});
 			const latest = (await state.json()) as Session;
 			if (!latest.authenticated)
@@ -217,7 +236,7 @@ export function initializeAuthoringAdmin() {
 							"X-Admin-CSRF": session.csrf || "",
 						},
 			...(input === undefined ? {} : { body: JSON.stringify(input) }),
-			signal: AbortSignal.timeout(40000),
+			signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(40000)]),
 		});
 		let data: T & { error?: string };
 		try {
@@ -248,7 +267,7 @@ export function initializeAuthoringAdmin() {
 					(control as HTMLInputElement).disabled = readOnly || loadingPost;
 			}
 		}
-		for (const button of document.querySelectorAll<HTMLButtonElement>(
+		for (const button of root.querySelectorAll<HTMLButtonElement>(
 			"[data-admin-format]",
 		))
 			button.disabled = readOnly || loadingPost;
@@ -590,7 +609,7 @@ export function initializeAuthoringAdmin() {
 		writingMode = mode;
 		window.clearTimeout(previewTimer);
 		get("writing-surface").dataset.mode = mode;
-		for (const tab of document.querySelectorAll<HTMLButtonElement>(
+		for (const tab of root.querySelectorAll<HTMLButtonElement>(
 			"[data-admin-tab]",
 		)) {
 			const selected = tab.dataset.adminTab === mode;
@@ -763,16 +782,20 @@ export function initializeAuthoringAdmin() {
 			backupStatus.textContent = "未能移除备份，请检查浏览器存储。";
 		}
 	});
-	window.addEventListener("storage", () => {
-		try {
-			if (backups) backupToggle.checked = backups.enabled();
-			if (!backupToggle.checked)
-				backupStatus.textContent = "本机自动备份已关闭，已有备份仍保留。";
-			backupOffer();
-		} catch {
-			backupStatus.textContent = "无法读取本机备份，请主动保存或下载正文。";
-		}
-	});
+	window.addEventListener(
+		"storage",
+		() => {
+			try {
+				if (backups) backupToggle.checked = backups.enabled();
+				if (!backupToggle.checked)
+					backupStatus.textContent = "本机自动备份已关闭，已有备份仍保留。";
+				backupOffer();
+			} catch {
+				backupStatus.textContent = "无法读取本机备份，请主动保存或下载正文。";
+			}
+		},
+		{ signal: lifetime.signal },
+	);
 	get("save").addEventListener("click", () => void save(true));
 	get("publish").addEventListener("click", preparePublish);
 	get("publish-cancel").addEventListener("click", () => dialog.close());
@@ -821,20 +844,24 @@ export function initializeAuthoringAdmin() {
 		composing = false;
 		schedulePreview();
 	});
-	document.addEventListener("keydown", (event) => {
-		if (
-			event.key === "Escape" &&
-			!event.isComposing &&
-			!dialog.open &&
-			document.body.classList.contains("admin-focus")
-		) {
-			setFocus(false);
-			get("focus").focus();
-		}
-	});
+	document.addEventListener(
+		"keydown",
+		(event) => {
+			if (
+				event.key === "Escape" &&
+				!event.isComposing &&
+				!dialog.open &&
+				document.body.classList.contains("admin-focus")
+			) {
+				setFocus(false);
+				get("focus").focus();
+			}
+		},
+		{ signal: lifetime.signal },
+	);
 	get("cover-upload").addEventListener("click", () => chooseImage("cover"));
 	get("body-upload").addEventListener("click", () => chooseImage("body"));
-	for (const tab of document.querySelectorAll<HTMLButtonElement>(
+	for (const tab of root.querySelectorAll<HTMLButtonElement>(
 		"[data-admin-tab]",
 	)) {
 		tab.addEventListener("click", () =>
@@ -844,7 +871,7 @@ export function initializeAuthoringAdmin() {
 			if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
 				event.preventDefault();
 				const tabs = Array.from(
-					document.querySelectorAll<HTMLButtonElement>("[data-admin-tab]"),
+					root.querySelectorAll<HTMLButtonElement>("[data-admin-tab]"),
 				);
 				const next =
 					(tabs.indexOf(tab) +
@@ -856,7 +883,7 @@ export function initializeAuthoringAdmin() {
 			}
 		});
 	}
-	for (const button of document.querySelectorAll<HTMLButtonElement>(
+	for (const button of root.querySelectorAll<HTMLButtonElement>(
 		"[data-admin-format]",
 	))
 		button.addEventListener("click", () => {
@@ -892,32 +919,21 @@ export function initializeAuthoringAdmin() {
 			setBusy(false);
 		}
 	});
-	window.addEventListener("beforeunload", (event) => {
-		if (dirty) {
-			persistLocalBackup();
-			event.preventDefault();
-			Reflect.set(event, "returnValue", "");
-		}
-	});
-	document
-		.querySelector(".admin-header-actions>a")
-		?.addEventListener("click", (event) => {
-			if (busy || !allowLeave()) event.preventDefault();
-		});
-	document.querySelector(".admin-brand")?.addEventListener("click", (event) => {
-		if (busy || !allowLeave()) event.preventDefault();
-	});
-	document.addEventListener("keydown", (event) => {
-		if (
-			(event.ctrlKey || event.metaKey) &&
-			event.key.toLowerCase() === "s" &&
-			!editor.hidden
-		) {
-			event.preventDefault();
-			if (base?.draft === false) preparePublish();
-			else void save(true);
-		}
-	});
+	document.addEventListener(
+		"keydown",
+		(event) => {
+			if (
+				(event.ctrlKey || event.metaKey) &&
+				event.key.toLowerCase() === "s" &&
+				!editor.hidden
+			) {
+				event.preventDefault();
+				if (base?.draft === false) preparePublish();
+				else void save(true);
+			}
+		},
+		{ signal: lifetime.signal },
+	);
 	async function start() {
 		try {
 			session = await api<Session>("session");
@@ -945,7 +961,7 @@ export function initializeAuthoringAdmin() {
 				relogin.target = "_blank";
 				relogin.rel = "noopener noreferrer";
 				relogin.textContent = "重新登录";
-				document
+				root
 					.querySelector(".admin-header-actions")
 					?.insertBefore(relogin, get("logout"));
 				await loadPosts();

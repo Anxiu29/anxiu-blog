@@ -1,0 +1,35 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const source = fs.readFileSync('src/scripts/authoring-navigation.ts','utf8');
+const document = new EventTarget(), window = new EventTarget();
+const movements=[];
+window.history={state:{index:4},go:offset=>movements.push(offset)};
+const ctx = { exports: {}, document, window, AbortController };
+vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);
+let dirty=false, busy=false, backups=0, cleanups=0, swaps=0, prompts=0;
+const life=ctx.exports.bindAuthoringNavigation({canLeave:()=>{prompts++;return !busy&&!dirty;},hasChanges:()=>dirty,backup:()=>backups++,cleanup:()=>cleanups++});
+function swap(type='push',restored=false){
+ const e=new Event('astro:before-swap');e.from=new URL('https://blog.test/admin/');e.to=new URL('https://blog.test/');e.navigationType=type;if(restored)e.to=e.from;e.swap=()=>swaps++;
+ document.dispatchEvent(e);e.swap();return e;
+}
+const prep=new Event('astro:before-preparation',{cancelable:true});document.dispatchEvent(prep);
+assert.equal(prep.defaultPrevented,false,'preventing preparation triggers a hard reload in Astro, so must never be used as cancellation');
+dirty=true;
+let cancelled=swap();assert.equal(swaps,0,'changes made while the next page loads must block the actual swap');
+assert.equal(cancelled.to.href,cancelled.from.href,'cancelled push cannot update the URL');
+assert.equal(life.signal.aborted,false);assert.equal(cleanups,0);
+dirty=false;busy=true;cancelled=swap();assert.equal(swaps,0,'saving must block the final swap');
+busy=false;dirty=true;window.history.state.index=3;cancelled=swap('traverse');
+assert.deepEqual(movements,[1],'cancelled back navigation restores its original history entry');
+assert.equal(life.signal.aborted,false);
+const beforeRestore=prompts;window.history.state.index=4;swap('traverse',true);
+assert.equal(prompts,beforeRestore,'restoration must never prompt again');
+assert.equal(swaps,0,'restoration popstate must not rebuild the original editor');
+assert.equal(cleanups,0);assert.equal(life.signal.aborted,false);
+const unload=new Event('beforeunload',{cancelable:true});window.dispatchEvent(unload);assert.equal(unload.defaultPrevented,true);assert.equal(backups,1);
+dirty=false;swap();assert.equal(swaps,1);assert.equal(life.signal.aborted,true);assert.equal(cleanups,1);assert.equal(backups,2);
+dirty=true;swap();assert.equal(swaps,2,'old editor must not block later page swaps');
+const oldUnload=new Event('beforeunload',{cancelable:true});window.dispatchEvent(oldUnload);assert.equal(oldUnload.defaultPrevented,false);
+console.log('PASS writing-room navigation: final-swap dirty/busy guards, cancelled URL/history, backup and one-time cleanup without hard reload fallback.');

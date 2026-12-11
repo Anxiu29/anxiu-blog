@@ -173,6 +173,7 @@ function setup(saved, blocked = false, page = false, trackOverrides, autoPlay = 
 	ctx.exports.initializeJournalMusic();
 	return {
 		get,
+        replaceOpener: () => (nodes["#open-music"] = new Element("button")),
 		audio,
 		panel,
 		rows,
@@ -902,4 +903,19 @@ const settle = async () => {
   s.get('[data-music-toggle]').emit('click');await flush();assert.equal(s.audio.currentTime,0,'the latest first song starts fresh even when a previous session saved progress');
  }
  console.log('PASS fresh visits: latest playlist order wins over saved indexes, songs and progress; live playback remains uninterrupted.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
+
+(async () => {
+ const s = setup();
+ s.get('[data-music-toggle]').emit('click'); await settle();
+ s.audio.currentTime = 51;
+ const calls = s.audio.playCalls, src = s.audio.src;
+ const adminOpener = s.replaceOpener(); s.changePage(false);
+ assert.equal(adminOpener.getAttribute('popovertarget'), 'music-panel', 'writing-room music button must control the existing player');
+ assert.equal(adminOpener.classes.has('is-playing'), true);
+ assert.equal(s.audio.currentTime, 51); assert.equal(s.audio.src, src); assert.equal(s.audio.playCalls, calls); assert.equal(s.audio.paused, false);
+ const blogOpener = s.replaceOpener(); s.changePage(true); s.init();
+ blogOpener.emit('click'); assert.equal(s.panel.scrolled, true);
+ assert.equal(blogOpener.handlers.click.length, 1, 'returning to blog binds the fresh button exactly once');
+ console.log('PASS writing-room navigation: replaced header buttons stay connected without restarting the persistent audio.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
