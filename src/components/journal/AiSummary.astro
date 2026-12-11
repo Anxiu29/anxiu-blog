@@ -2,7 +2,10 @@
 import type { ArticleSummary } from "@/utils/article-summary";
 import Icon from "./Icon.astro";
 import "@/styles/journal-ai-summary.css";
-interface Props { summary: ArticleSummary; }
+
+interface Props {
+	summary: ArticleSummary;
+}
 const { summary } = Astro.props;
 ---
 <details class="article-ai-summary" open data-ai-summary data-pagefind-ignore aria-label="AI 文章摘要">

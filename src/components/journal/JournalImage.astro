@@ -7,19 +7,31 @@ import hid from "@/assets/journal/hid-workbench-20261130.jpg";
 import type { PostMedia } from "@/utils/post-media";
 
 interface Props {
-  media: PostMedia;
-  alt?: string;
-  sizes?: string;
-  loading?: "eager" | "lazy";
-  priority?: boolean;
+	media: PostMedia;
+	alt?: string;
+	sizes?: string;
+	loading?: "eager" | "lazy";
+	priority?: boolean;
 }
-const { media, alt = "", sizes = "auto, (min-width: 1351px) 900px, (min-width: 1051px) 70vw, 100vw", loading = "lazy", priority = false } = Astro.props;
+const {
+	media,
+	alt = "",
+	sizes = "auto, (min-width: 1351px) 900px, (min-width: 1051px) 70vw, 100vw",
+	loading = "lazy",
+	priority = false,
+} = Astro.props;
 const projectImages: Record<string, ImageMetadata> = {
-  "/images/projects/anxiu-interface.jpg": anxiu,
-  "/images/projects/fog-town.jpg": fogTown,
-  "/images/projects/hid-workbench-20261130.jpg": hid,
+	"/images/projects/anxiu-interface.jpg": anxiu,
+	"/images/projects/fog-town.jpg": fogTown,
+	"/images/projects/hid-workbench-20261130.jpg": hid,
 };
 const asset = projectImages[media.src];
-const widths = asset ? [...new Set([320, 480, 800, asset.width].filter(width => width <= asset.width))].sort((a, b) => a - b) : [];
+const widths = asset
+	? [
+			...new Set(
+				[320, 480, 800, asset.width].filter((width) => width <= asset.width),
+			),
+		].sort((a, b) => a - b)
+	: [];
 ---
 {asset ? <Image src={asset} alt={alt} widths={widths} sizes={sizes} width={asset.width} height={asset.height} format="webp" quality={85} loading={loading} decoding="async" fetchpriority={priority ? "high" : "auto"}/> : <img src={media.src} alt={alt} width={media.width} height={media.height} loading={loading} decoding="async"/>}

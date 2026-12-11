@@ -1,6 +1,6 @@
-import { profileConfig } from "./profileConfig";
 import type { SiteConfig } from "@/types/siteConfig";
 import { resolveSiteOrigin } from "../utils/site-origin";
+import { profileConfig } from "./profileConfig";
 
 // 定义站点语言
 // 语言代码，例如：'zh_CN', 'zh_TW', 'en', 'ja', 'ru'。

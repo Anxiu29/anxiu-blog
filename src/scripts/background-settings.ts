@@ -62,7 +62,9 @@ export function normalizeBackground(value: unknown): BackgroundSettings {
 		videoAutoplay:
 			v.videoAutoplay === true ||
 			(v.videoAutoplay === undefined &&
-				v.mode === "video" && !removedVideo && v.videoPaused !== true),
+				v.mode === "video" &&
+				!removedVideo &&
+				v.videoPaused !== true),
 		color:
 			typeof v.color === "string" && /^#[0-9a-f]{6}$/i.test(v.color)
 				? v.color.toLowerCase()

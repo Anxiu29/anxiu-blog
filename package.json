@@ -6,6 +6,8 @@
     "dev": "astro dev",
     "start": "astro dev",
     "check": "astro check",
+    "check:quality": "biome ci ./src",
+    "check:all": "pnpm run check:quality && pnpm run check && pnpm run build && pnpm run check:journal --built",
     "build:hid": "pnpm --dir tools/readdevice install --frozen-lockfile && pnpm --dir tools/readdevice run build",
     "build": "pnpm run build:hid && node scripts/generate-icons.js && tsx scripts/generate-lqips.ts && astro build && tsx scripts/subset-fonts.ts && node scripts/finalize-public-index.mjs dist && pagefind --site dist --root-selector \"[data-pagefind-body]\"",
     "preview": "node scripts/preview-authoring.mjs",

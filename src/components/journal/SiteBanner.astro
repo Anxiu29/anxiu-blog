@@ -1,8 +1,8 @@
 ---
 import { dailyQuotes } from "@/data/daily-quotes";
-import Icon from "./Icon.astro";
-import ArticleMeta from "./ArticleMeta.astro";
 import type { ArticleMetaData } from "@/types/article-meta";
+import ArticleMeta from "./ArticleMeta.astro";
+import Icon from "./Icon.astro";
 import "@/styles/daily-quote.css";
 
 interface Props {
@@ -12,7 +12,13 @@ interface Props {
 	article?: boolean;
 	articleInfo?: ArticleMetaData;
 }
-const { title, description, home = false, article = false, articleInfo } = Astro.props;
+const {
+	title,
+	description,
+	home = false,
+	article = false,
+	articleInfo,
+} = Astro.props;
 const Title = home || article ? "h1" : "p";
 ---
 <section class:list={['site-banner',{'home-banner':home,'article-banner':article,'secondary-banner':!home&&!article}]} aria-label={home || article ? "博客横幅" : "博客壁纸"}>

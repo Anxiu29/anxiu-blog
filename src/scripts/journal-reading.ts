@@ -51,13 +51,21 @@ export async function shareArticleLink(
 
 const sharingInitialized = new WeakSet<HTMLElement>();
 export function initializeArticleSharing() {
-	for (const widget of document.querySelectorAll<HTMLElement>("[data-share-widget]")) {
+	for (const widget of document.querySelectorAll<HTMLElement>(
+		"[data-share-widget]",
+	)) {
 		if (sharingInitialized.has(widget)) continue;
-		const buttons = [...widget.querySelectorAll<HTMLButtonElement>("[data-article-share]")];
-		const toggle = widget.querySelector<HTMLButtonElement>("[data-share-toggle]");
+		const buttons = [
+			...widget.querySelectorAll<HTMLButtonElement>("[data-article-share]"),
+		];
+		const toggle = widget.querySelector<HTMLButtonElement>(
+			"[data-share-toggle]",
+		);
 		const status = widget.querySelector<HTMLElement>("[data-share-status]");
 		const panel = widget.querySelector<HTMLElement>("[data-share-fallback]");
-		const address = widget.querySelector<HTMLInputElement>("[data-share-address]");
+		const address = widget.querySelector<HTMLInputElement>(
+			"[data-share-address]",
+		);
 		if (!buttons.length || !status || !panel || !address) continue;
 		sharingInitialized.add(widget);
 		const trigger = toggle || buttons[0]!;
@@ -73,7 +81,10 @@ export function initializeArticleSharing() {
 			trigger.focus({ preventScroll: true });
 		}
 		toggle?.addEventListener("click", () => {
-			if (!panel.hidden) { close(); return; }
+			if (!panel.hidden) {
+				close();
+				return;
+			}
 			++action;
 			setOpen(true);
 			status.textContent = "";
@@ -87,7 +98,9 @@ export function initializeArticleSharing() {
 				const current = ++action;
 				button.disabled = true;
 				button.setAttribute("aria-busy", "true");
-				status.textContent = native ? "正在打开系统分享，也可以直接复制链接。" : "正在复制链接…";
+				status.textContent = native
+					? "正在打开系统分享，也可以直接复制链接。"
+					: "正在复制链接…";
 				try {
 					const result = await shareArticleLink(
 						button.dataset.url || address.value || location.href,
@@ -112,7 +125,9 @@ export function initializeArticleSharing() {
 				}
 			});
 		}
-		widget.querySelector<HTMLButtonElement>("[data-share-dismiss]")?.addEventListener("click", close);
+		widget
+			.querySelector<HTMLButtonElement>("[data-share-dismiss]")
+			?.addEventListener("click", close);
 		widget.addEventListener("keydown", (event) => {
 			if (event.key !== "Escape" || panel.hidden) return;
 			event.preventDefault();
@@ -129,7 +144,9 @@ export function initializeReadingTools() {
 	const body = foundBody;
 	readingInitialized.add(tools);
 	const dock = document.querySelector<HTMLElement>("[data-reading-dock]");
-	const dockToggle = document.querySelector<HTMLButtonElement>("[data-reading-dock-toggle]");
+	const dockToggle = document.querySelector<HTMLButtonElement>(
+		"[data-reading-dock-toggle]",
+	);
 	function setDockOpen(open: boolean, returnFocus = false) {
 		if (!dock || !dockToggle) return;
 		dock.dataset.open = String(open);
@@ -137,7 +154,9 @@ export function initializeReadingTools() {
 		if (returnFocus) dockToggle.focus({ preventScroll: true });
 	}
 	setDockOpen(false);
-	dockToggle?.addEventListener("click", () => setDockOpen(dock?.dataset.open !== "true"));
+	dockToggle?.addEventListener("click", () =>
+		setDockOpen(dock?.dataset.open !== "true"),
+	);
 	const size = document.querySelector<HTMLSelectElement>("#reading-size");
 	const fill = document.querySelector<HTMLElement>("#reading-progress-fill");
 	const percent = document.querySelector<HTMLElement>("#reading-percent");
@@ -213,7 +232,12 @@ export function initializeReadingTools() {
 			setFocus(false);
 			return;
 		}
-		if (event.key === "Escape" && !event.defaultPrevented && dock?.dataset.open === "true" && !document.querySelector("dialog[open], :popover-open")) {
+		if (
+			event.key === "Escape" &&
+			!event.defaultPrevented &&
+			dock?.dataset.open === "true" &&
+			!document.querySelector("dialog[open], :popover-open")
+		) {
 			event.preventDefault();
 			setDockOpen(false, true);
 		}
@@ -243,14 +267,24 @@ export function initializeReadingTools() {
 const tocInitialized = new WeakSet<HTMLElement>();
 /** Keep an active entry visible inside its own scroll container, without moving the page. */
 export function getTocScrollTop(
-  box: {top: number; bottom: number; scrollTop: number; clientHeight: number; scrollHeight: number},
-  item: {top: number; bottom: number},
-  padding = 12,
+	box: {
+		top: number;
+		bottom: number;
+		scrollTop: number;
+		clientHeight: number;
+		scrollHeight: number;
+	},
+	item: { top: number; bottom: number },
+	padding = 12,
 ) {
-  let next = box.scrollTop;
-  if (item.top < box.top + padding) next += item.top - box.top - padding;
-  else if (item.bottom > box.bottom - padding) next += item.bottom - box.bottom + padding;
-  return Math.max(0, Math.min(Math.max(0, box.scrollHeight - box.clientHeight), next));
+	let next = box.scrollTop;
+	if (item.top < box.top + padding) next += item.top - box.top - padding;
+	else if (item.bottom > box.bottom - padding)
+		next += item.bottom - box.bottom + padding;
+	return Math.max(
+		0,
+		Math.min(Math.max(0, box.scrollHeight - box.clientHeight), next),
+	);
 }
 
 export function initializeArticleToc() {
@@ -305,17 +339,25 @@ export function initializeArticleToc() {
 			"[data-toc-link]",
 		)) {
 			if (decodeURIComponent(link.hash.slice(1)) === current) {
-        link.setAttribute("aria-current", "location");
-        if (current !== previousCurrent) {
-          const scroller = link.closest<HTMLElement>(".article-toc nav");
-          if (scroller && scroller.clientHeight > 0) {
-            const rect = scroller.getBoundingClientRect();
-            const next = getTocScrollTop({ top: rect.top, bottom: rect.bottom, scrollTop: scroller.scrollTop, clientHeight: scroller.clientHeight, scrollHeight: scroller.scrollHeight }, link.getBoundingClientRect());
-            if (next !== scroller.scrollTop) scroller.scrollTop = next;
-          }
-        }
-      }
-			else link.removeAttribute("aria-current");
+				link.setAttribute("aria-current", "location");
+				if (current !== previousCurrent) {
+					const scroller = link.closest<HTMLElement>(".article-toc nav");
+					if (scroller && scroller.clientHeight > 0) {
+						const rect = scroller.getBoundingClientRect();
+						const next = getTocScrollTop(
+							{
+								top: rect.top,
+								bottom: rect.bottom,
+								scrollTop: scroller.scrollTop,
+								clientHeight: scroller.clientHeight,
+								scrollHeight: scroller.scrollHeight,
+							},
+							link.getBoundingClientRect(),
+						);
+						if (next !== scroller.scrollTop) scroller.scrollTop = next;
+					}
+				}
+			} else link.removeAttribute("aria-current");
 		}
 		previousCurrent = current;
 		scheduled = false;

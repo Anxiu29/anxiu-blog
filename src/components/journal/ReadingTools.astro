@@ -2,7 +2,10 @@
 import Icon from "./Icon.astro";
 import "@/styles/journal-reading-completion.css";
 import "@/styles/journal-reading-dock.css";
-interface Props { url: string; }
+
+interface Props {
+	url: string;
+}
 const { url } = Astro.props;
 ---
 <section class="j-card reading-dock" data-reading-dock data-open="false" aria-label="阅读设置">

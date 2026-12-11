@@ -123,7 +123,6 @@ export async function GET({
 		avatarBase64 = `data:${avatarMime};base64,${avatarBuffer.toString("base64")}`;
 	}
 
-
 	const hue = siteConfig.themeColor.hue;
 	const primaryColor = `hsl(${hue}, 90%, 65%)`;
 	const textColor = "hsl(0, 0%, 95%)";

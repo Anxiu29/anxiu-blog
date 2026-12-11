@@ -1,12 +1,19 @@
 ---
 import { Icon } from "astro-icon/components";
 import PetCharacter from "./PetCharacter.astro";
-interface Props { preview?: boolean }
+
+interface Props {
+	preview?: boolean;
+}
 const { preview = false } = Astro.props;
-const marker = (name:string, previewName=name) => ({[preview?`data-preview-${previewName}`:`data-pet-${name}`]:""});
-const action = (name:string) => ({[preview?"data-preview-action":"data-pet-action"]:name});
-const controlsId=preview?"pet-preview-controls":"pet-music-controls";
-const lyricId=preview?"pet-preview-lyric-line":"pet-lyric-line";
+const marker = (name: string, previewName = name) => ({
+	[preview ? `data-preview-${previewName}` : `data-pet-${name}`]: "",
+});
+const action = (name: string) => ({
+	[preview ? "data-preview-action" : "data-pet-action"]: name,
+});
+const controlsId = preview ? "pet-preview-controls" : "pet-music-controls";
+const lyricId = preview ? "pet-preview-lyric-line" : "pet-lyric-line";
 ---
 <div class="pet-stage" {...marker('drag-handle','character')} {...(preview?action('toggle'):{})} tabindex="0" role="button" aria-pressed="false" aria-label={preview?'播放或暂停音乐':'播放音乐；拖动可移动罗小黑'} title={preview?'点击播放 / 暂停':'点击播放 / 暂停 · 拖动移动 · 右键或长按打开设置 · 方向键微调 · Home 复位'}>
  <span class="pet-note pet-note-one" aria-hidden="true">♪</span><span class="pet-note pet-note-two" aria-hidden="true">♫</span><span class="pet-note pet-note-three" aria-hidden="true">♪</span>

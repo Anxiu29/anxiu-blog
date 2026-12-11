@@ -1357,10 +1357,10 @@ export function initializeJournalMusic() {
 			renderSourceView();
 			return;
 		}
-		const current = tracks[index],
-			found = next.findIndex(
-				(t) => songIdentity(t.url) === songIdentity(current.url),
-			);
+		const current = tracks[index];
+		const found = next.findIndex(
+			(t) => songIdentity(t.url) === songIdentity(current.url),
+		);
 		if (found >= 0) {
 			next[found] = current;
 			tracks = next;
@@ -1381,11 +1381,11 @@ export function initializeJournalMusic() {
 	window.addEventListener("music-library:play", (event) => {
 		const detail = (event as CustomEvent<{ tracks: Track[]; index: number }>)
 			.detail;
-		const next = normalizeMetingTracks(detail?.tracks),
-			at = detail?.index;
+		const next = normalizeMetingTracks(detail?.tracks);
+		const at = detail?.index;
 		if (!Number.isInteger(at) || at < 0 || at >= next.length) return;
-		const current = tracks[index],
-			same = songIdentity(current.url) === songIdentity(next[at].url);
+		const current = tracks[index];
+		const same = songIdentity(current.url) === songIdentity(next[at].url);
 		if (sourceKind === "personal" && same) {
 			togglePlayback();
 			return;

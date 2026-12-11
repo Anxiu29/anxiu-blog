@@ -51,7 +51,13 @@ export async function resolvePostMedia(
 	const key = id.replace(/\.(md|mdx)$/, "");
 	const fallback = projectMedia[key];
 	const image = data.image?.trim();
-	if (!image) return fallback && { ...fallback, position: data.imagePosition || fallback.position };
+	if (!image)
+		return (
+			fallback && {
+				...fallback,
+				position: data.imagePosition || fallback.position,
+			}
+		);
 	// Cover assets are local build inputs, never remote requests or CSS/URL snippets.
 	if (
 		/[\\%?:#]/.test(image) ||

@@ -1,9 +1,16 @@
 ---
-import JournalLayout from '@/layouts/JournalLayout.astro';
-import Icon from '@/components/journal/Icon.astro';
-import PetPresentation from '@/components/journal/PetPresentation.astro';
-import '@/styles/pet-studio.css';
-const colors=[['auto','自动'],['sky','天蓝'],['mint','薄荷'],['amber','琥珀'],['rose','蔷薇']];
+import Icon from "@/components/journal/Icon.astro";
+import PetPresentation from "@/components/journal/PetPresentation.astro";
+import JournalLayout from "@/layouts/JournalLayout.astro";
+import "@/styles/pet-studio.css";
+
+const colors = [
+	["auto", "自动"],
+	["sky", "天蓝"],
+	["mint", "薄荷"],
+	["amber", "琥珀"],
+	["rose", "蔷薇"],
+];
 ---
 <JournalLayout title="宠物与歌词" description="让小黑陪你听歌，自定义宠物、歌词与阅读体验。" active="宠物">
  <section class="pet-studio" data-pet-studio>

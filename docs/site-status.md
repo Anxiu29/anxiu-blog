@@ -37,10 +37,10 @@
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm check
-pnpm build
-node scripts/check-journal.cjs --built
+pnpm check:all
 ```
+
+`pnpm check:all` 依次运行 Biome 质量检查、Astro 类型检查、生产构建和站点回归。质量检查与 GitHub Code quality 使用相同的 Biome 版本与范围，发布前不能仅检查构建。
 
 HID 工具在完整构建中生成，不能通过提交旧的生成目录替代源码构建。需要发布时，按[Vercel 部署说明](./vercel-deployment.md)核对环境、推送目标及线上结果。
 

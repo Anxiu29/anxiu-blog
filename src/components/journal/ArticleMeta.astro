@@ -3,10 +3,13 @@ import { profileConfig } from "@/config/profileConfig";
 import type { ArticleMetaData } from "@/types/article-meta";
 import Icon from "./Icon.astro";
 import "@/styles/journal-article-meta.css";
-interface Props { info: ArticleMetaData; }
+
+interface Props {
+	info: ArticleMetaData;
+}
 const { info } = Astro.props;
-const published = info.published.replaceAll('-', '.');
-const updated = info.updated?.replaceAll('-', '.');
+const published = info.published.replaceAll("-", ".");
+const updated = info.updated?.replaceAll("-", ".");
 ---
 <div class="article-hero-info">
   <div class="article-hero-meta">

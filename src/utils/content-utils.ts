@@ -1,8 +1,8 @@
-import { comparePostOrder } from "./post-order";
 import { type CollectionEntry, getCollection } from "astro:content";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { getCategoryUrl } from "@utils/url-utils";
+import { comparePostOrder } from "./post-order";
 
 // // Retrieve posts and sort them by publication date
 async function getRawSortedPosts(includeTemplateDemos = false) {

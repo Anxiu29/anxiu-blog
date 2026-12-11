@@ -11,11 +11,13 @@ const postsCollection = defineCollection({
 		draft: z.boolean().optional().default(false),
 		templateDemo: z.boolean().optional().default(false),
 		description: z.string().optional().default(""),
-		aiSummary: z.object({
-			text: z.string().trim().min(20).max(400),
-			source: z.string().trim().min(1),
-			contentHash: z.string().regex(/^[a-f0-9]{64}$/),
-		}).optional(),
+		aiSummary: z
+			.object({
+				text: z.string().trim().min(20).max(400),
+				source: z.string().trim().min(1),
+				contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+			})
+			.optional(),
 		readingGuide: z
 			.object({
 				audience: z.string().trim().min(1),

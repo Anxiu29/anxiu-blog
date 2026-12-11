@@ -39,25 +39,36 @@ export function initializeArticleSummary(): void {
 		skip!.hidden = true;
 	}
 	function tick() {
-		if (!root!.isConnected || !root!.open || document.hidden || reduced.matches) return finish();
+		if (!root!.isConnected || !root!.open || document.hidden || reduced.matches)
+			return finish();
 		typed!.textContent = chars.slice(0, ++position).join("");
 		if (position >= chars.length) return finish();
 		const last = chars[position - 1];
-		timer = window.setTimeout(tick, /[。！？；…]/u.test(last) ? 110 : /[，、,:：]/u.test(last) ? 65 : 22);
+		timer = window.setTimeout(
+			tick,
+			/[。！？；…]/u.test(last) ? 110 : /[，、,:：]/u.test(last) ? 65 : 22,
+		);
 	}
 	function start() {
 		if (started) return;
 		started = true;
 		observer?.disconnect();
-		if (reduced.matches || document.hidden || !root!.open || !chars.length) return finish();
+		if (reduced.matches || document.hidden || !root!.open || !chars.length)
+			return finish();
 		root!.dataset.summaryState = "typing";
 		typed!.hidden = false;
 		skip!.hidden = false;
 		tick();
 	}
-	function onToggle() { if (!root!.open) finish(); }
-	function onVisibility() { if (document.hidden) finish(); }
-	function onMotion() { if (reduced.matches) finish(); }
+	function onToggle() {
+		if (!root!.open) finish();
+	}
+	function onVisibility() {
+		if (document.hidden) finish();
+	}
+	function onMotion() {
+		if (reduced.matches) finish();
+	}
 	function onSkip() {
 		finish();
 		root!.querySelector<HTMLElement>("summary")?.focus();
@@ -73,9 +84,19 @@ export function initializeArticleSummary(): void {
 		document.removeEventListener("visibilitychange", onVisibility);
 		reduced.removeEventListener("change", onMotion);
 	};
-	if (root.dataset.summaryState === "complete" || reduced.matches || !("IntersectionObserver" in window)) finish();
+	if (
+		root.dataset.summaryState === "complete" ||
+		reduced.matches ||
+		!("IntersectionObserver" in window)
+	)
+		finish();
 	else {
-		observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) start(); }, { threshold: .2 });
+		observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) start();
+			},
+			{ threshold: 0.2 },
+		);
 		observer.observe(root);
 	}
 }

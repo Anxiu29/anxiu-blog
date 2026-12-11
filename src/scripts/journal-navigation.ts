@@ -1,5 +1,8 @@
-import { initializeArticleSummary, stopArticleSummary } from "./article-summary";
 import { initializeArchiveFilter } from "./archive-filter";
+import {
+	initializeArticleSummary,
+	stopArticleSummary,
+} from "./article-summary";
 import { initializeBookmarkDiscovery } from "./bookmark-discovery";
 import { initializeDailyQuote } from "./daily-quote";
 import { initializeDiscoveryNotices } from "./discovery-notice";
