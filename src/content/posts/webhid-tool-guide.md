@@ -3,9 +3,11 @@ title: 用 WebHID 测试键鼠协议指令
 published: 2026-11-23
 description: 按协议选定 WebHID 通道、Report ID 与报文体，从预设试发、回包核对到配置读回，逐步定位连接和收发问题。
 category: WebHID
-tags: [WebHID, 工具使用]
-pinned: true
-updated: 2026-11-30
+tags:
+  - WebHID
+  - 工具使用
+pinned: false
+updated: 2026-12-11
 readingGuide:
   audience: 正在开发键鼠网页驱动、需要按协议验证指令的开发者。
   preparation:
@@ -14,9 +16,13 @@ readingGuide:
   outcome: 能按顺序检查连接、组帧和回包，并用配置读回与实际操作验证结果。
 comment: false
 aiSummary:
-  text: "文章按连接设备、选择协议与通道、编辑报文、检查回包和验证效果展开，说明 Report ID 与报文体分开填写、帧长补零及自动校验的处理。针对设备不可见、发送失败和等待超时给出排查顺序，并介绍本地预设、收发日志、外观设置，以及与抓包脚本的配合方式。"
+  text: 文章按连接设备、选择协议与通道、编辑报文、检查回包和验证效果展开，说明 Report ID 与报文体分开填写、帧长补零及自动校验的处理。针对设备不可见、发送失败和等待超时给出排查顺序，并介绍本地预设、收发日志、外观设置，以及与抓包脚本的配合方式。
   source: Codex
   contentHash: 76d9d00d37755c70c88c4bfa9a870c8083e3513caffafc311546dc58d6b0a863
+image: ""
+imageAlt: ""
+order: 0
+draft: false
 ---
 键鼠网页驱动把改键、灯效或性能设置转换成 HID 报文。调试时，最好先把一次通信单独验证清楚：用了哪个通道，发出了哪些字节，设备返回了什么，配置有没有变化。
 
