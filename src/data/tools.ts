@@ -73,6 +73,13 @@ export const tools = [
 
 export const projectNotes = [
 	{
+		title: "文明沙盘",
+		description: "在群岛上造陆、建村，观察城市发展，也能用暴雨和陨石改变历史。",
+		url: "/projects/civilization/",
+		type: "项目",
+		text: "文明 沙盘 群岛纪元 像素 游戏 模拟 城市 造陆 未来都市 离线 手机 Canvas JavaScript",
+	},
+	{
 		title: "雾镇夜行",
 		description:
 			"Three.js 实现的雨夜古镇探索与逃生小游戏，可在线试玩或离线游玩。",

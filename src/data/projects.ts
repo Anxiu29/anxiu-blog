@@ -32,6 +32,21 @@ export const projects = [
 		launchLabel: "GitHub 发行版",
 	},
 	{
+		id: "civilization",
+		title: "文明沙盘",
+		kind: "web",
+		status: "可试玩",
+		description:
+			"画出一片大陆，安置第一批居民，快进几百年看看村落如何变成未来都市。",
+		tech: ["Canvas 2D", "JavaScript"],
+		href: "/projects/civilization/",
+		action: "查看玩法",
+		image: "/images/projects/civilization.webp",
+		imageAlt: "青岚、鹿野和星港三座城镇通过道路和桥梁相连",
+		launch: "/games/civilization/",
+		launchLabel: "在线试玩",
+	},
+	{
 		id: "fog-town",
 		title: "雾镇夜行",
 		kind: "web",

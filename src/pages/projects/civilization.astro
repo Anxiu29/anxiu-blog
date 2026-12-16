@@ -1,0 +1,44 @@
+---
+import Icon from "@/components/journal/Icon.astro";
+import JournalLayout from "@/layouts/JournalLayout.astro";
+
+const game = "/games/civilization/";
+const image = "/images/projects/civilization.webp";
+const imageAlt = "青岚、鹿野和星港三座城镇通过道路和桥梁相连";
+---
+<JournalLayout
+  title="文明沙盘 · 群岛纪元"
+  description="在海上画出大陆，安置居民，观察村落如何发展成未来都市。支持手机触屏、离线游玩和存档导出。"
+  active="作品"
+  image={image}
+  imageAlt={imageAlt}
+>
+  <section class="page-intro">
+    <h1>文明沙盘</h1>
+    <p>第 68 年，群岛上有三座城、1,145 位居民。如果把连接星港和鹿野的桥挖断，两座城会怎样？</p>
+  </section>
+  <div class="workbench-actions">
+    <a class="primary-action" href={game} target="_blank" rel="noopener noreferrer">开始游戏 <Icon name="arrow"/></a>
+    <a href={game} download="文明沙盘.html" data-astro-reload>下载离线版</a>
+  </div>
+  <p class="workbench-meta">支持手机和电脑 · 无需登录 · 进度保存在当前浏览器</p>
+  <figure class="game-screenshot">
+    <a href={game} target="_blank" rel="noopener noreferrer" aria-label="打开文明沙盘">
+      <img src={image} alt={imageAlt} width="1280" height="800"/>
+    </a>
+    <figcaption>选择「观察」，点一下城镇就能查看人口、粮食和贸易。双指捏合或滚动鼠标滚轮可以缩放地图。</figcaption>
+  </figure>
+  <div class="reading-block workbench-doc">
+    <h2>第一局可以这样玩</h2>
+    <ol>
+      <li>点右上角的 <strong>20×</strong>，让时间快进。打开书本图标，看看第一批移民去了哪里。</li>
+      <li>选「挖海」，沿河把两岸彻底分开。再点「观察」，看看星港还和几座城通商。</li>
+      <li>给农田下一场暴雨。雨水能增产，短期内再次降雨却会引发洪水。想重来就点左上角的撤销箭头。</li>
+    </ol>
+    <h2>从空白海洋开始</h2>
+    <p>打开齿轮菜单，选择「空白海洋」。用「造陆」画出一片足够宽的陆地，再选「居民」点一下草地。第一批居民安家后，时间就会开始流动。</p>
+    <h2>带走你的世界</h2>
+    <p>离线版是一个独立的 HTML 文件，用浏览器打开即可游玩。换设备、换浏览器或从旧版试玩链接迁移时，先在齿轮菜单中「导出存档」，再到新页面「读取存档」。</p>
+    <p><a href="/projects/">← 返回作品列表</a></p>
+  </div>
+</JournalLayout>
