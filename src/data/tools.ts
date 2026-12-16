@@ -1,3 +1,5 @@
+import { games } from "./games";
+
 export const toolCategories = [
 	{ id: "all", label: "全部" },
 	{ id: "online", label: "在线工具" },
@@ -72,6 +74,24 @@ export const tools = [
 ];
 
 export const projectNotes = [
+	{
+		title: "游戏厅",
+		description: "安秀的网页游戏合集，支持在线试玩和离线下载。",
+		url: "/games/",
+		type: "项目",
+		text: "小游戏 游戏合集 试玩 离线 游戏厅",
+	},
+	...games
+		.filter((game) => !game.detail)
+		.map((game) => ({
+			title: game.title,
+			description: game.description,
+			url: game.href,
+			type: "项目",
+			text: [game.genre, game.hint, ...game.tech, "游戏 手机 试玩 离线"].join(
+				" ",
+			),
+		})),
 	{
 		title: "文明沙盘",
 		description: "在群岛上造陆、建村，观察城市发展，也能用暴雨和陨石改变历史。",

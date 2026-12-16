@@ -1,7 +1,4 @@
-// Astro dev serves files in public/ without resolving directory indexes.
-export const civilizationGame = import.meta.env.DEV
-	? "/games/civilization/index.html"
-	: "/games/civilization/";
+import { games } from "./games";
 
 export const projectKinds = [
 	{ id: "", label: "全部作品" },
@@ -36,35 +33,13 @@ export const projects = [
 		launch: "https://github.com/Anxiu29/TODO/releases/latest",
 		launchLabel: "GitHub 发行版",
 	},
-	{
-		id: "civilization",
-		title: "文明沙盘",
+	...games.map((game) => ({
+		...game,
 		kind: "web",
 		status: "可试玩",
-		description:
-			"画出一片大陆，安置第一批居民，快进几百年看看村落如何变成未来都市。",
-		tech: ["Canvas 2D", "JavaScript"],
-		href: "/projects/civilization/",
 		action: "查看玩法",
-		image: "/images/projects/civilization.webp",
-		imageAlt: "青岚、鹿野和星港三座城镇通过道路和桥梁相连",
-		launch: civilizationGame,
 		launchLabel: "在线试玩",
-	},
-	{
-		id: "fog-town",
-		title: "雾镇夜行",
-		kind: "web",
-		status: "可试玩",
-		description: "雨夜古镇中的第一人称探索与逃生，支持浏览器试玩和离线游玩。",
-		tech: ["Three.js", "WebGL", "JavaScript"],
-		href: "/projects/fog-town/",
-		action: "查看游戏",
-		image: "/images/projects/fog-town.jpg",
-		imageAlt: "雾镇夜行实际运行的游戏标题界面",
-		launch: "/games/fog-town/",
-		launchLabel: "在线试玩",
-	},
+	})),
 	{
 		id: "shike",
 		title: "食刻",

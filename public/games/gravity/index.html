@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070c1c"><link rel="icon" href="data:,">
+<title>引力弹弓 · 安秀</title>
+<style>
+:root {color-scheme:dark;--viz-series-1:#71e8ff;--viz-series-2:#fbbb72}
+*{box-sizing:border-box}
+body {margin:0;background:radial-gradient(ellipse at 50% 24%,#192342,#060b18 80%);color:#eaf2ff;font:15px/1.55 system-ui,sans-serif;min-height:100vh;display:grid;align-items:center}
+main{width:min(100%,1040px,135vh);margin:auto;padding:18px}
+.space{border:1px solid #304364}
+.text-small,.text-muted{font-size:13px}.text-muted{color:#a1b4d3}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.viz-controls{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.viz-row{display:flex;flex-wrap:wrap;gap:9px}
+output{color:#80e5ff}
+input[type=range]{accent-color:#71defe;display:block;width:100%;margin:5px 0 0;cursor:pointer;height:29px}
+button{font:inherit;background:#13213a;color:inherit;border:1px solid #334766;border-radius:9px;padding:10px 18px;cursor:pointer;touch-action:manipulation}
+button:hover,button[aria-pressed=true]{background:#1c3557;border-color:#8de4ff}
+.btn-primary,.btn-primary:hover{background:#96eaff;color:#05152a;min-width:96px;font-weight:700}
+.btn-ghost{color:#c0cee5;background:none}
+.details{border-top:1px solid #283452;padding:16px 0 8px}
+footer{margin:18px 0 0;text-align:right;font-size:13px}a{color:#9fb4d6;text-decoration:none}
+@media(max-width:650px){main{padding:12px}body{align-items:start;font-size:14px}.viz-controls{grid-template-columns:1fr;gap:8px}.viz-row{width:100%}.viz-row button{flex:1;min-width:0;padding:11px 2px}.btn-ghost{width:100%}}
+</style></head><body><main>
+<div id="kepler-flyby" lang="zh-CN">
+  <style>
+    #kepler-flyby {container-type:inline-size;display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+    #kepler-flyby .space {position:relative;isolation:isolate;overflow:hidden;border-radius:16px}
+    #kepler-flyby canvas {width:100%;display:block;aspect-ratio:1000/520;touch-action:pan-y}
+    #kepler-flyby .foot,#kepler-flyby .between {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+    #kepler-flyby .key {display:inline-flex;align-items:center;gap:7px}
+    #kepler-flyby .key:before {content:"";width:18px;border-top:2px solid var(--viz-series-1)}
+    #kepler-flyby .alt:before {border-top:2px dashed var(--viz-series-2)}
+    #kepler-flyby .legend {display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}
+    #kepler-flyby [hidden]{display:none!important}
+    #kepler-flyby .details{display:grid;gap:10px}
+    #kepler-flyby .goalarea{position:absolute;transform:translate(-50%,-50%);width:max(44px,7%);aspect-ratio:1;touch-action:none;cursor:grab}
+    #kepler-flyby .goalarea:active{cursor:grabbing}
+    @container (width < 560px) {
+      #kepler-flyby canvas{aspect-ratio:1000/710}
+      #kepler-flyby .foot{row-gap:12px}
+    }
+  </style>
+  <div class="space">
+    <canvas role="img" aria-label="引力弹弓航迹图"></canvas>
+    <div class="goalarea" aria-hidden="true"></div>
+  </div>
+  <div class="between text-small">
+    <div class="legend tabular-nums" aria-live="polite">
+      <span class="key" id="flight-current"></span>
+      <span class="key alt" id="flight-ref" hidden></span>
+    </div>
+    <span class="text-muted" id="flight-drag">可拖动目标</span>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label"><span class="between">发射仰角 <output id="flight-angle" class="tabular-nums"></output></span>
+      <input class="form-range" id="flight-a" type="range" min="16" max="48" value="36" step="0.1">
+    </label>
+    <label class="form-label"><span class="between">初速度 <output id="flight-velocity" class="tabular-nums"></output></span>
+      <input class="form-range" id="flight-v" type="range" min="10" max="20" value="14" step="0.1">
+    </label>
+  </div>
+  <div class="foot">
+    <div class="viz-row">
+      <button class="btn btn-primary" id="flight-go"><span>发射</span></button>
+      <button class="btn" id="flight-auto">自动寻路</button>
+      <button class="btn" id="flight-degree" aria-pressed="false">对比 +1°</button>
+    </div>
+    <button class="btn btn-ghost" id="flight-more" aria-expanded="false">飞行数据</button>
+  </div>
+  <div class="details text-small" hidden>
+    <div class="viz-controls">
+      <label class="form-label"><span class="between">目标横坐标 <output id="flight-xo" class="tabular-nums"></output></span>
+        <input class="form-range" id="flight-x" type="range" min="720" max="925" value="890" step="1">
+      </label>
+      <label class="form-label"><span class="between">目标纵坐标 <output id="flight-yo" class="tabular-nums"></output></span>
+        <input class="form-range" id="flight-y" type="range" min="115" max="391" value="258" step="1">
+      </label>
+    </div>
+    <div id="flight-stats" class="tabular-nums"></div>
+    <div id="flight-equal" hidden></div>
+    <div id="flight-pair" class="between tabular-nums" hidden><span id="flight-inertial"></span><span id="flight-local"></span></div>
+    <div class="text-muted">二维牛顿引力模型 · 行星向下匀速移动 1.8 km/s · 半径 82,000 km · 目标半径 15,000 km · 坐标原点在左上，向右、向下为正。星环仅作示意。</div>
+  </div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('kepler-flyby'),$=s=>root.querySelector(s),by=s=>$('#flight-'+s);
+const canvas=$('canvas'),g=canvas.getContext('2d'),goalArea=$('.goalarea'),a=by('a'),v=by('v'),tx=by('x'),ty=by('y'),go=by('go'),auto=by('auto'),degree=by('degree');
+const pi=Math.PI,TAU=pi*2,clamp=(x,l,h)=>Math.min(h,Math.max(l,x)),len=Math.hypot;
+const radius=82,mu=26000,pv=1.8,px=495,py=275,dt=.05,gate=15;
+function simulate(angle,speed,X,Y,record=true,step=dt){
+  let x=95,y=343,vx=speed*Math.cos(angle*pi/180),vy=-speed*Math.sin(angle*pi/180),t=0;
+  let dX=px-x,dY=py-y,r=len(dX,dY),f=mu/(r*r*r),ax=dX*f,ay=dY*f;
+  let path=[],closest=Infinity,stop=0,alt=Infinity,peak=0,crash=false,near,off=false;
+  for(let n=0;n<=90/step;n++){
+    let dist=Math.sqrt((X-x)**2+(Y-y)**2);
+    if(dist<70){
+      const b=clamp(((X-x)*vx+(Y-y)*vy)/(vx*vx+vy*vy),-step/2,step/2);
+      dist=Math.sqrt((X-x-vx*b)**2+(Y-y-vy*b)**2)
+    }
+    let vel=Math.sqrt(vx*vx+vy*vy);
+    crash=r<=radius;
+    off=x>1002||x<0||y<0||y>441;
+    if(record)path.push({x,y,vx,vy,t,vel,r});
+    peak=Math.max(peak,vel);alt=Math.min(alt,r-radius);
+    if(dist<closest){closest=dist;stop=n;near={x,y,t,vel}}
+    if(crash||off||(dist>closest+0.05&&closest<gate)||(!record&&dist>closest+.05&&x>px+80))break;
+    x+=vx*step+.5*ax*step*step;y+=vy*step+.5*ay*step*step;t=(n+1)*step;
+    dX=px-x;dY=py+pv*t-y;r=Math.sqrt(dX*dX+dY*dY);f=mu/(r*r*r);
+    let nx=dX*f,ny=dY*f;
+    vx+=.5*(ax+nx)*step;vy+=.5*(ay+ny)*step;ax=nx;ay=ny;
+  }
+  let hit=closest<=gate;
+  if(hit&&record)path.length=stop+1;
+  return {angle,speed,path,closest,near,alt:Math.max(0,alt),peak,crash,hit,last:path[path.length-1]};
+}
+function solve(X,Y,startSpeed){
+  let best=null;
+  function search(s){
+    let min=Infinity,seed=0;
+    function test(k,coarse=false){
+      if(k<160||k>480)return;
+      let result=simulate(k/10,s,X,Y,false,coarse?.25:dt);
+      if(result.closest<min){min=result.closest;seed=k}
+      if(!coarse&&(!best||result.closest<best.closest))best=result;
+    }
+    for(let k=160;k<=480;k+=5)test(k,true);
+    let c=seed;
+    for(let k=c-5;k<=c+5;k++)test(k);
+  }
+  search(startSpeed);
+  for(let delta=1;!best.hit&&delta<=20;delta++){
+    for(let dir of [1,-1]){
+      let s=Math.round(startSpeed*10+dir*delta*5)/10;
+      if(s>=10&&s<=20)search(s);
+      if(best.hit)break;
+    }
+  }
+  return best;
+}
+// ART
+function layer(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function random(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
+const rand=random(8125),N=Float32Array.from({length:65536},()=>rand());
+function noise(x,y){
+ let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;a*=a*(3-2*a);b*=b*(3-2*b);
+ let k=(i+j*257)&65535;return (N[k]*(1-a)+N[(k+1)&65535]*a)*(1-b)+(N[(k+257)&65535]*(1-a)+N[(k+258)&65535]*a)*b
+}
+function cloud(x,y,n=6){
+ let w=.52,u=0;
+ while(n--){u+=w*noise(x,y);let r=1.72*x-1.16*y+23;y=1.16*x+1.72*y;x=r;w*=.51}
+ return u
+}
+function glow(c,x,y,r,rgb,alpha){
+ let f=c.createRadialGradient(x,y,0,x,y,r);
+ for(let [p,u] of [[0,1],[.16,.56],[.48,.16],[1,0]])f.addColorStop(p,'rgba('+rgb+','+u*alpha+')');
+ c.fillStyle=f;c.fillRect(x-r,y-r,2*r,2*r)
+}
+function cosmos(){
+ const c=layer(1500,1080),ctx=c.getContext('2d'),w=750,h=540;
+ const im=ctx.createImageData(w,h),d=im.data;
+ for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++){
+   let u=x/w,v=y/h;
+   let t=cloud(u*4,v*4),s=cloud(u*7+t,v*7+t,7);
+   let band=v+.59*u-.85+.23*(t-.5)+.12*(s-.5);
+   let m=Math.exp(-19*band*band),z=Math.max(0,s-.28)**2*m;
+   let l=Math.exp(-90*band*band)*Math.max(0,cloud(u*18+s,v*18+t,4)-.42)*m;
+   let pink=Math.sin(u*7+v*2)**2;
+   d[k++]=4+12*t+z*(80+125*pink)+l*80;d[k++]=9+13*t+z*(121-52*pink)+l*78;d[k++]=22+24*t+z*230+l*90;d[k++]=255;
+ }
+ ctx.putImageData(im,0,0);ctx.drawImage(c,0,0,w,h,0,0,w*2,h*2);
+ const rnd=random(278);
+ ctx.globalCompositeOperation='lighter';
+ for(let i=0;i<7000;i++){
+   let x=rnd()*1500,y=rnd()*1080,r=rnd()**10*1.25+.25;
+   if(i>3900){y=917-.425*x+(rnd()+rnd()+rnd()-1.5)*215;r*=.54}
+   let col=rnd()<.16?'255,202,148':rnd()<.5?'134,183,255':'219,232,255';
+   let alpha=.13+rnd()*.65;
+   if(r>1.38){glow(ctx,x,y,9,col,.27);if(rnd()<.28){
+     ctx.fillStyle='rgba('+col+',.35)';ctx.fillRect(x-6,y-.5,12,1);ctx.fillRect(x-.5,y-7,1,14)
+   }}
+   ctx.fillStyle='rgba('+col+','+alpha+')';ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()
+ }
+ return c
+}
+function giant(){
+ let c=layer(1000,1000),ctx=c.getContext('2d'),R=205;
+ ctx.translate(500,500);ctx.rotate(-.29);
+ glow(ctx,0,0,460,'255,160,75',.21);
+ const rr=random(99);
+ function rings(front){
+   for(let i=0;i<710;i++){
+     let r=1.21+i*.00124;
+     if((r>1.72&&r<1.77)||(r>1.972&&r<1.984))continue;
+     let al=(.21+.4*noise(r*117,3)+.36*rr())*(r<1.43?.27:r>1.77?.64:1);
+     let bright=rr(),red=Math.floor(177+bright*78),green=Math.floor(136+bright*88),blue=Math.floor(100+bright*98);
+     let color=red+','+green+','+blue;
+     const tone=ctx.createLinearGradient(-400,0,400,0);
+     for(let [p,u] of [[0,.6],[.15,1],[.5,.86],[.61,.35],[.76,.12],[.88,.62],[1,.8]])tone.addColorStop(p,'rgba('+color+','+u*al+')');
+     ctx.strokeStyle=tone;ctx.lineWidth=.95;ctx.beginPath();ctx.ellipse(0,0,R*r,R*r*.21,0,front?0:pi,front?pi:TAU);ctx.stroke()
+   }
+ }
+ rings(false);
+ const dia=2*R,disc=layer(dia,dia),p=disc.getContext('2d'),im=p.createImageData(dia,dia),d=im.data;
+ for(let y=0,k=0;y<dia;y++)for(let x=0;x<dia;x++,k+=4){
+   let u=(x+.5-R)/R,v=(y+.5-R)/R,m=u*u+v*v;if(m>=1)continue;
+   let z=Math.sqrt(1-m),a=Math.atan2(u,z),b=v*.978-z*.21;
+   let storm=cloud(a*3,b*13),swirl=cloud(a*8+storm*3,b*34+storm*6);
+   let q=b+.054*(storm-.5)+.022*(swirl-.5);
+   let band=.4*noise(12*q,6)+.25*noise(31*q,1)+.22*noise(98*q,7)+.13*swirl;
+   let haze=.55+.45*Math.sin(21*q+1.7*Math.sin(16*q));
+   let k1=clamp((band-.26)*1.9+.23*haze+.11*(rr()-.5),0,1);
+   let light=clamp(-.53*u-.78*v+.26*z,0,1),base=light**.65,edge=(1-z)**4;
+   let shade=1-.45*Math.exp(-((b+.13)**2)/.00058)*Math.min(1,z*6);
+   let rim=clamp(-u*.4-v*.86+.1,0,1)*edge;
+   let ambient=1-base,cool=(1-light)*edge;
+   d[k]=(156+114*k1)*base*shade+ambient*(12+23*k1)+rim*160+cool*38;
+   d[k+1]=(66+148*k1)*base*shade+ambient*(15+10*k1)+rim*163+cool*57;
+   d[k+2]=(28+145*k1)*base*shade+ambient*(27+11*k1)+rim*142+cool*96;
+   d[k+3]=255;
+ }
+ p.putImageData(im,0,0);ctx.drawImage(disc,-R,-R);rings(true);
+ return c
+}
+let sky=cosmos(),planet=giant(),route,ref=null,refName='',phase='ready',frame=0,then=0,W,H,S,topPad,F,white,blue,gold;
+function stroke(x1,y1,x2,y2,color,width){
+ g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.strokeStyle=color;g.lineWidth=width;g.stroke()
+}
+function ring(x,y,r,color,width,from=0,to=TAU){
+ g.beginPath();g.arc(x,y,r,from,to);g.lineWidth=width;g.strokeStyle=color;g.stroke()
+}
+function dot(x,y,r,color){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=color;g.fill()}
+function label(str,x,y,sz,col,align='left',weight=500,mono=false){
+ g.fillStyle=col;g.textAlign=align;g.textBaseline='middle';
+ g.font=weight+' '+(sz*F)+'px '+(mono?'ui-monospace,Menlo,Consolas,monospace':'system-ui,"PingFang SC","Microsoft YaHei",sans-serif');
+ g.fillText(str,x,y)
+}
+function craft(p,dim=false){
+ const f=clamp(F**.73,1,1.72);
+ g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(p.vy,p.vx));g.scale(f,f);
+ if(dim)g.globalAlpha=.65;
+ let exhaust=dim?'255,160,72':'60,179,255';
+ glow(g,-17,0,24,exhaust,.72);
+ function poly(pts,col){
+   g.beginPath();for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.closePath();g.fillStyle=col;g.fill()
+ }
+ for(let s of [-1,1]){
+  g.save();g.scale(1,s);
+  let plume=g.createLinearGradient(-12,0,-48,0);plume.addColorStop(0,white);plume.addColorStop(.2,dim?gold:blue);plume.addColorStop(1,'rgba('+exhaust+',0)');
+  poly([-13,1,-13,5,-48,3],plume);
+  poly([-8,1,-16,1,-16,5,-9,6],'#7c95ae');
+  poly([7,1,-11,12,-15,12,-11,4],s<0?'#e3f4ff':'#7393b5');
+  poly([0,4,-14,10,-12,7],dim?gold:blue);
+  poly([22,0,2,5,-12,5,-10,0],s<0?'#ffffff':'#a7b9d1');
+  poly([12,0,4,2.7,-1,1.7,1,0],s<0?'#28698e':'#123457');g.restore()
+ }
+ g.restore()
+}
+function arcway(f,color,dash,start=0,end=f.path.length-1,thick=1.65,alpha=1){
+ if(end<=start)return;
+ g.save();g.globalAlpha=alpha;g.strokeStyle=color;g.lineWidth=thick*F;g.lineJoin='round';g.lineCap='round';g.setLineDash(dash.map(n=>n*F));
+ g.beginPath();for(let i=start;i<=end;i+=3){let p=f.path[i];g.lineTo(p.x,p.y)}
+ g.lineTo(f.path[end].x,f.path[end].y);g.shadowColor=color;g.shadowBlur=6*F*S;g.stroke();g.restore()
+}
+const motion=matchMedia('(prefers-reduced-motion: reduce)'),theme=matchMedia('(prefers-color-scheme: dark)');
+function resize(){
+ let box=canvas.getBoundingClientRect();W=box.width;H=box.height;if(!W)return;
+ let ratio=clamp(devicePixelRatio||1,1.45,2.5);canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
+ S=canvas.width/1000;topPad=W<560?82:0;F=clamp(925/W,1,2.65);
+ white=theme.matches?'#f4faff':'#f8fbff';blue=theme.matches?'#7de6ff':'#63daff';gold=theme.matches?'#ffc276':'#ffb55a';
+ position();draw(performance.now())
+}
+function position(){
+ goalArea.style.left=(+tx.value/10)+'%';
+ goalArea.style.top=((+ty.value+topPad)*S/canvas.height*100)+'%';
+}
+const fmt=n=>(n*1000).toLocaleString('zh-CN',{maximumFractionDigits:0});
+function draw(now){
+ if(!S||!route)return;
+ let h=canvas.height/S,small=W<560,base=h-(small?142:91),tick=motion.matches?0:now*.001;
+ g.setTransform(S,0,0,S,0,0);
+ g.drawImage(sky,0,(1080-h*1.5)*.5,1500,h*1.5,0,0,1000,h);
+ g.fillStyle=theme.matches?'rgba(4,8,20,.13)':'rgba(7,14,32,.03)';g.fillRect(0,0,1000,h);
+ let p=route.path[Math.floor(frame)],Y=py+pv*p.t;
+ g.save();g.translate(0,topPad);
+ let x=+tx.value,y=+ty.value;
+ g.save();g.setLineDash([1,7]);stroke(px,py-121,px,410,'rgba(176,207,240,.45)',1.3*F);g.restore();
+ for(let r of [114,151,201]){
+  ring(px,Y,r,'rgba(170,202,249,.14)',.85*F);
+  for(let j=0;j<4;j++){
+   let u=pi/2*j+.22;stroke(px+Math.cos(u)*(r-3),Y+Math.sin(u)*(r-3),px+Math.cos(u)*(r+3),Y+Math.sin(u)*(r+3),'rgba(195,220,255,.32)',F)
+  }
+ }
+ g.drawImage(planet,px-200,Y-200,400,400);
+ if(ref)arcway(ref,gold,[4,5],0,ref.path.length-1,1.45,.9);
+ arcway(route,blue,[],0,route.path.length-1,1.8,phase==='ready'?.94:.4);
+ if(phase==='ready'){
+   for(let i=0;i<3;i++){
+     let fraction=(i/3+tick*.12+.12)%1,end=Math.floor(fraction*(route.path.length-1)),j=route.path[end];
+     glow(g,j.x,j.y,F*10,'106,221,255',.62);dot(j.x,j.y,F*2.1,white)
+   }
+   let first=route.path[0];
+   ring(first.x,first.y,26*F**.72,'rgba(143,225,255,.37)',F);
+ }else{
+   arcway(route,blue,[],0,Math.floor(frame),2.2);
+   dot(95,343,4*F,white);ring(95,343,8*F,blue,F)
+ }
+ if(ref&&phase!=='ready'&&(!ref.crash||frame<ref.path.length))craft(ref.path[Math.min(Math.floor(frame),ref.path.length-1)],true);
+ let success=phase==='end'&&route.hit,reach=success?'#72ffbf':gold,fx=F**.65;
+ glow(g,x,y,48*fx,success?'49,255,153':'255,146,42',.55);
+ ring(x,y,gate,reach,1.35*F);
+ ring(x,y,(25+3*Math.sin(tick*2))*fx,success?'rgba(115,255,192,.46)':'rgba(255,188,90,.32)',F);
+ g.save();g.translate(x,y);g.rotate(tick*.24);
+ for(let i=0;i<4;i++){g.rotate(pi/2);ring(0,0,22*fx,reach,1.9*F,-.36,.36);stroke(26*fx,0,32*fx,0,reach,1.4*F)}
+ g.rotate(-tick*.24+pi/4);g.fillStyle=white;g.fillRect(-4*fx,-4*fx,8*fx,8*fx);g.restore();
+ if(phase==='ready'&&route.crash){
+   const q=route.last;for(let k of [-1,1])stroke(q.x-7*F,q.y-k*7*F,q.x+7*F,q.y+k*7*F,'#ff856c',2.5*F)
+ }
+ let targetAbove=y>330||(y>180&&(!ref?route.near:ref.near).y>=y);
+ let labelY=y+(targetAbove?-1:1)*47*fx;
+ label(success?'已抵达':'目标',x,labelY,13.5,reach,'center',600);
+ if(phase==='ready')label('起点',95,343+44*fx,13.5,white,'center');
+ if(phase==='end'&&route.crash){glow(g,p.x,p.y,52*fx,'255,125,39',1);dot(p.x,p.y,6*fx,white)}
+ else craft(p);
+ g.restore();
+ let shade=g.createLinearGradient(0,base-52,0,h);shade.addColorStop(0,'rgba(3,8,22,0)');shade.addColorStop(.42,'rgba(3,8,22,.78)');shade.addColorStop(1,'rgba(3,8,22,.94)');
+ g.fillStyle=shade;g.fillRect(0,base-52,1000,h-base+52);
+ let margin=small?47:35,head=small?61:43;
+ g.save();g.translate(margin+14*F,head);g.rotate(-.5);
+ dot(0,0,8.5*F,blue);g.beginPath();g.ellipse(0,0,16*F,5.5*F,0,0,TAU);g.strokeStyle=white;g.lineWidth=1.3*F;g.stroke();g.restore();
+ label('引力弹弓',margin+38*F,head,20,white,'left',650);
+ if(W>=705)label('G R A V I T Y   A S S I S T',margin+137*F,head+1,10,'#acbed4','left',500,true);
+ let b=base+(.27*(h-base)),c=base+(.67*(h-base));
+ let status=phase==='play'?'飞行中':phase==='pause'?'已暂停':phase==='ready'?'等待发射':route.hit?'抵达目标':route.crash?'撞上行星':'错过目标';
+ let color=phase==='end'?(route.hit?'#77ffbe':'#ff9476'):blue;
+ for(let [i,k,num,unit] of [[margin,'飞行时间',(p.t/3.6).toFixed(2),'h'],[353,'当前速度',p.vel.toFixed(2),'km/s'],[706,'飞行状态',status,'']]){
+  label(k,i,b,12.5,'#b3c3db');
+  if(unit){
+    label(num,i,c,21,white,'left',500,true);let m=g.measureText(num).width;label(unit,i+m+7*F,c+2*F,12.5,'#b3c3db')
+  }else{
+    dot(i+4*F,c,3.6*F,color);label(num,i+17*F,c,16,color,'left',600)
+  }
+ }
+}
+function summary(f){
+ if(f.crash)return '碰撞';
+ return (f.hit?'抵达':'错过')+' · 最近 '+fmt(f.closest)+' km'
+}
+function info(){
+ by('angle').textContent=route.angle.toFixed(1)+'°';
+ by('velocity').textContent=route.speed.toFixed(1)+' km/s';
+ by('xo').textContent=fmt(+tx.value)+' km';by('yo').textContent=fmt(+ty.value)+' km';
+ by('current').textContent=(phase==='end'?'结果':'预测')+'　'+summary(route);
+ by('ref').hidden=!ref;
+ if(ref)by('ref').textContent=refName+'　'+summary(ref);
+ by('drag').hidden=!!ref;
+ let diff=route.last.vel-route.speed;
+ const pair=route.path.find((p,i)=>i>0&&p.r>=route.path[0].r&&route.path[i-1].r<route.path[0].r);
+ const eq=by('equal');eq.hidden=!pair;
+ if(pair){
+   const start=route.path[0],rel=p=>len(p.vx,p.vy-pv);
+   const v2=Math.sqrt(rel(pair)**2+2*mu*(1/start.r-1/pair.r));
+   const absolute=Math.sqrt(v2*v2+2*pv*(pair.vy-pv)+pv*pv);
+   eq.textContent='与行星等距时，比较飞入和飞出的速度（km/s）';
+   by('inertial').textContent='相对出发点　'+start.vel.toFixed(2)+' → '+absolute.toFixed(2);
+   by('local').textContent='相对行星　'+rel(start).toFixed(2)+' → '+v2.toFixed(2);
+ }
+ by('pair').hidden=!pair;
+ by('stats').textContent='最低高度 '+fmt(route.alt)+' km　·　峰值速度 '+route.peak.toFixed(2)+' km/s　·　'+(route.hit?'抵达时':route.crash?'碰撞时':'离场时')+'速度变化 '+(diff>=0?'+':'')+diff.toFixed(2)+' km/s';
+ canvas.setAttribute('aria-label','引力弹弓，'+route.angle.toFixed(1)+' 度，初速 '+route.speed+' km/s，'+by('current').textContent);
+ go.querySelector('span').textContent=({ready:'发射',play:'暂停',pause:'继续',end:'重飞'})[phase];
+ degree.setAttribute('aria-pressed',String(refName==='偏转 +1°'));
+}
+function predict(keep=false){
+ phase='ready';frame=0;route=simulate(+a.value,+v.value,+tx.value,+ty.value);
+ if(refName==='偏转 +1°')ref=simulate(+a.value+1,+v.value,+tx.value,+ty.value);
+ else if(!keep){ref=null;refName=''}
+ position();info();draw(performance.now())
+}
+function save(){
+ const modelContent={angle:+a.value,speed:+v.value,targetX:+tx.value,targetY:+ty.value,compare:refName,prev:ref?[ref.angle,ref.speed]:null};
+ try { localStorage.setItem('anxiu-gravity-v1',JSON.stringify({modelContent,privateContent:{detail:!$('.details').hidden}})) } catch {}
+}
+function restore(state){
+ let data=state?.modelContent;if(!data||![data.angle,data.speed,data.targetX,data.targetY].every(Number.isFinite))return;
+ a.value=data.angle;v.value=data.speed;tx.value=data.targetX;ty.value=data.targetY;ref=null;refName='';
+ if(data.compare==='偏转 +1°')refName=data.compare;
+ if(data.compare==='原航线'&&Array.isArray(data.prev)&&data.prev.length===2&&data.prev.every(Number.isFinite)){
+   refName=data.compare;ref=simulate(data.prev[0],data.prev[1],+tx.value,+ty.value)
+ }
+ $('.details').hidden=!state.privateContent?.detail;by('more').setAttribute('aria-expanded',String(!$('.details').hidden));
+ predict(true)
+}
+for(let input of [a,v,tx,ty]){
+ input.addEventListener('input',()=>predict());input.addEventListener('change',save)
+}
+go.onclick=()=>{
+ if(phase==='play')phase='pause';else{if(phase==='end')frame=0;phase='play';then=performance.now()}
+ info()
+};
+degree.onclick=()=>{
+ refName=refName==='偏转 +1°'?'':'偏转 +1°';predict();save()
+};
+auto.onclick=()=>{
+ let b=solve(+tx.value,+ty.value,+v.value);
+ if(b.angle!==route.angle||b.speed!==route.speed){
+  ref=route;refName='原航线';a.value=b.angle;v.value=b.speed;
+ }
+ predict(true);save()
+};
+by('more').onclick=()=>{
+ let panel=$('.details');panel.hidden=!panel.hidden;by('more').setAttribute('aria-expanded',String(!panel.hidden));save()
+};
+let drag=null;
+goalArea.onpointerdown=e=>{
+ e.preventDefault();goalArea.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,X:+tx.value,Y:+ty.value}
+};
+goalArea.onpointermove=e=>{
+ if(!drag)return;
+ tx.value=clamp(Math.round(drag.X+(e.clientX-drag.x)*1000/W),720,925);
+ ty.value=clamp(Math.round(drag.Y+(e.clientY-drag.y)*1000/W),115,391);
+ predict()
+};
+goalArea.onlostpointercapture=()=>{drag=null;save()};
+let last=0;
+function loop(now){
+ if(!root.isConnected)return;
+ if(phase==='play'){
+  frame+=Math.max(0,Math.min(now-then,80))*.21;then=now;
+  if(frame>=route.path.length-1){frame=route.path.length-1;phase='end';info()}
+  draw(now)
+ }else if(phase==='ready'&&!motion.matches&&now-last>32){draw(now);last=now}
+ requestAnimationFrame(loop)
+}
+predict();try { restore(JSON.parse(localStorage.getItem('anxiu-gravity-v1'))) } catch {}
+new ResizeObserver(resize).observe(canvas);theme.addEventListener('change',resize);resize();requestAnimationFrame(loop)
+})();
+</script>
+<footer><a href="/games/" id="room">返回安秀游戏厅 ↗</a></footer>
+<script>if(location.protocol==='file:')document.getElementById('room').hidden=true</script>
+</main></body></html>

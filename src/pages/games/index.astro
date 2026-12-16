@@ -1,0 +1,90 @@
+---
+import GameDownload from "@/components/journal/GameDownload.astro";
+import Icon from "@/components/journal/Icon.astro";
+import { games } from "@/data/games";
+import JournalLayout from "@/layouts/JournalLayout.astro";
+---
+<JournalLayout title="游戏厅" active="游戏厅"
+  description="用手势唤龙，画一条海上过山车，或者让文明演化几百年。安秀的五款网页游戏，支持在线试玩和离线下载。"
+  image={games[0].image} imageAlt={games[0].imageAlt}>
+  <header class="arcade-header">
+    <h1>游戏厅</h1>
+    <a href="/projects/">全部作品 <Icon name="arrow"/></a>
+  </header>
+  <div class="arcade">
+    {games.map((game, i) => (
+      <article id={game.id} class:list={["game", { spotlight: i === 0 }]}>
+        <a class="scene" href={game.launch} aria-label={"试玩" + game.title} target="_blank" rel="noopener noreferrer">
+          <img src={game.image} alt={game.imageAlt} loading={i < 3 ? "eager" : "lazy"}/>
+        </a>
+        <div class="copy">
+          <span class="genre">{game.genre}</span>
+          <h2>{game.title}</h2>
+          <p>{game.description}</p>
+          <p class="hint">{game.hint}</p>
+          <div class="options">
+            <a class="launch" href={game.launch} target="_blank" rel="noopener noreferrer"><Icon name="play"/>开始游戏</a>
+            {game.detail && <a href={game.detail}>玩法介绍</a>}
+            {game.archive
+              ? <a href={game.archive} download data-astro-reload>下载离线包</a>
+              : <GameDownload url={game.launch} title={game.title}/>}
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+  <p class="arcade-note">游戏在新标签页打开，关闭即可回到游戏厅。离线包请先解压，再用浏览器打开 HTML 文件。手机使用摄像头时，建议直接在线玩。</p>
+</JournalLayout>
+
+<style>
+  .arcade-header, .arcade-header a, .options, .options a { display:flex; align-items:center; gap:6px; }
+  .arcade-header { justify-content:space-between; margin:0 0 18px; padding:14px 22px; border-radius:15px; border:1px solid var(--line); background:var(--panel); }
+  .arcade-header h1 { font-size:clamp(26px,3vw,36px); line-height:1.3; margin:0; color:var(--ink); }
+  .arcade-header a { color:var(--accent); font-size:14px; }
+  .arcade-header :global(svg), .options :global(svg) { width:18px;height:18px; }
+  .arcade { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px; }
+  .game { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:18px; background:var(--panel); overflow:hidden; scroll-margin-top:100px; }
+  .game:target { outline:3px solid var(--accent); outline-offset:3px; }
+  .scene { display:block;aspect-ratio:16/9;overflow:hidden; background:#081420; }
+  #civilization .scene img, #fog-town .scene img {object-position:top}
+  .scene img { display:block;width:100%;height:100%; object-fit:cover; transition:transform .45s ease; }
+  .copy { display:flex;flex:1;flex-direction:column;align-items:flex-start;padding:24px 28px 22px; }
+  .genre { color:var(--accent);font-weight:600;font-size:13px;letter-spacing:.08em; }
+  .game h2 { font-size:26px;line-height:1.4;margin:5px 0 7px;color:var(--ink); }
+  .game p { margin:0;color:var(--ink);font-size:15px;line-height:1.8; }
+  .game .hint, .arcade-note { color:var(--muted);font-size:13px;line-height:1.8;margin-top:6px; }
+  .arcade-note { margin:24px 0; }
+  .options { flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:auto;padding-top:18px; }
+  .options :global(a) { color:var(--muted);font-weight:500; padding:8px 0; }
+  .options :global(a:hover) { text-decoration:underline;text-underline-offset:4px; }
+  .options a.launch { background:var(--accent);border-radius:9px;color:white;padding:11px 19px;font-weight:600; }
+  .spotlight { grid-column:1/-1; display:grid;grid-template-columns:38% 62%;background:#030b17;border:0; }
+  .spotlight .scene { background:#030b17;grid-area:1/2; position:relative;aspect-ratio:auto;min-height:clamp(315px,29vw,407px); }
+  .spotlight img { position:absolute;inset:0;mask-image:linear-gradient(to right,transparent,#000 18%); }
+  .spotlight .copy { grid-area:1/1;justify-content:center;padding: clamp(26px,3vw,46px) 0 clamp(26px,3vw,46px) clamp(26px,3vw,46px); }
+  .spotlight h2 { font-size:clamp(32px,3.6vw,52px);font-family:"Songti SC",serif;letter-spacing:.12em;color:#fff5d7; }
+  .spotlight .genre {color:#f3c781}
+  .spotlight p {color:#f6f7fc}
+  .spotlight .hint,.spotlight .options a {color:#bbcadc}
+  .spotlight .options {margin-top:6px}
+  .spotlight .options .launch { background:#ffda94;color:#211409 }
+  @media(hover:hover) and (prefers-reduced-motion:no-preference){.scene:hover img {transform:scale(1.035)}}
+  @media(max-width:900px){
+    .arcade {gap:15px}
+    .copy {padding:18px}
+    .options {gap:4px 12px;font-size:13px}
+    .options a.launch {padding:10px 14px}
+    .spotlight {grid-template-columns:43% 57%}
+    .spotlight img {object-position:30% center}
+  }
+  @media(max-width:720px){
+    .arcade {grid-template-columns:1fr}
+    .spotlight {display:flex}
+    .spotlight .scene {min-height:0;aspect-ratio:16/9}
+    .spotlight img {mask-image:linear-gradient(to top,transparent,#000 18%)}
+    .spotlight .copy {padding:6px 18px 20px}
+    .game h2 {font-size:23px}
+    .game p {font-size:14px}
+    .options {padding-top:13px}
+  }
+</style>
