@@ -554,12 +554,21 @@ function guide(){
  openBox('玩法说明','<p><b>开始</b>　选择「观察」拖动地图，点城镇看人口和粮食。双指或滚轮缩放。点齿轮可从空白海洋开始。</p><p><b>造世界</b>　造陆、挖海、森林、山脉支持连续涂画。无人大陆足够宽时会自然形成河流。居民工具在陆地创建村庄，附近有城镇时会迁入 30 人。</p><p><b>养文明</b>　平地供应粮食，水源、适量森林和贸易提升产量。居民沿陆路通商，人口达到一定规模后会外迁。村落可发展为城镇、王城、工业城、现代城和未来城。</p><p><b>改变历史</b>　暴雨可以增产，短期内重复降雨会引发洪水。陨石能摧毁城镇。左上撤销可退回操作前，时间会暂停。</p><p>1× 每秒约 1 年。打开面板或切到后台会暂停。进度保存在当前浏览器。</p><div class="row"><button id="got" class="cta">进入沙盘</button></div>');$('got').onclick=closeBox
 }
 function settings(){
- save();openBox('世界设置','<div class="row"><button id="guide">玩法说明</button><button id="audio">'+(muted?'打开音效':'关闭音效')+'</button></div><p>画笔大小</p><div class="row">'+[2,4,7].map((v,i)=>'<button data-r="'+v+'" class="'+(v===brush?'cta':'')+'">'+['小','中','大'][i]+'</button>').join('')+'</div><p>新世界</p><div class="row"><button data-k="0">初始群岛</button><button data-k="1">随机大陆</button><button data-k="2" class="cta">空白海洋</button></div><p class="sub">切换世界后可以撤销。'+(storageOK?'进度已在当前浏览器自动保存。':'浏览器未允许自动保存，请导出存档。')+'</p><div class="row"><button id="export">导出存档</button><button id="import">读取存档</button></div><input id="file" hidden type="file" accept=".json,application/json"><div class="row">'+(location.protocol==='file:'?'':'<a href="/projects/civilization/">返回安秀博客</a><a href="/games/civilization/" download="文明沙盘.html">下载离线版</a>')+'</div>');
+ save();openBox('世界设置','<div class="row"><button id="guide">玩法说明</button><button id="audio">'+(muted?'打开音效':'关闭音效')+'</button></div><p>画笔大小</p><div class="row">'+[2,4,7].map((v,i)=>'<button data-r="'+v+'" class="'+(v===brush?'cta':'')+'">'+['小','中','大'][i]+'</button>').join('')+'</div><p>新世界</p><div class="row"><button data-k="0">初始群岛</button><button data-k="1">随机大陆</button><button data-k="2" class="cta">空白海洋</button></div><p class="sub">切换世界后可以撤销。'+(storageOK?'进度已在当前浏览器自动保存。':'浏览器未允许自动保存，请导出存档。')+'</p><div class="row"><button id="export">导出存档</button><button id="import">读取存档</button></div><input id="file" hidden type="file" accept=".json,application/json"><div class="row">'+(location.protocol==='file:'?'':'<a href="/projects/civilization/">返回安秀博客</a><button id="download">下载离线版</button>')+'</div>');
  $('guide').onclick=guide;$('audio').onclick=()=>{muted=!muted;settings()};
  document.querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>{brush=+el.dataset.r;settings()});
  document.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{let k=+el.dataset.k;remember();reset(k);terrain=true;paused=k===2;speed=1;controls();closeBox();$('center').click();select(k===2?1:0);until=0;save()});
  function dl(name,text,mime){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
  $('export').onclick=()=>dl('群岛纪元-'+year+'.json',JSON.stringify(state()),'application/json');
+ if($('download'))$('download').onclick=async()=>{
+  const button=$('download');button.disabled=true;
+  try{
+   const file=await fetch(location.href);
+   if(!file.ok)throw Error();
+   dl('文明沙盘.html',await file.blob(),'text/html;charset=utf-8')
+  }catch{button.textContent='下载失败，重试'}
+  finally{button.disabled=false}
+ };
  $('import').onclick=()=>$('file').click();
  $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;

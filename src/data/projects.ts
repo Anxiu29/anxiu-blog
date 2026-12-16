@@ -1,3 +1,8 @@
+// Astro dev serves files in public/ without resolving directory indexes.
+export const civilizationGame = import.meta.env.DEV
+	? "/games/civilization/index.html"
+	: "/games/civilization/";
+
 export const projectKinds = [
 	{ id: "", label: "全部作品" },
 	{ id: "device", label: "键鼠配置" },
@@ -43,7 +48,7 @@ export const projects = [
 		action: "查看玩法",
 		image: "/images/projects/civilization.webp",
 		imageAlt: "青岚、鹿野和星港三座城镇通过道路和桥梁相连",
-		launch: "/games/civilization/",
+		launch: civilizationGame,
 		launchLabel: "在线试玩",
 	},
 	{
