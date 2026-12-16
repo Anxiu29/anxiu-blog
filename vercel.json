@@ -22,6 +22,15 @@
       ]
     },
     {
+      "source": "/games/civilization/:path*",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"civilization.html\""
+        }
+      ]
+    },
+    {
       "source": "/_astro/(.*)",
       "headers": [
         {
